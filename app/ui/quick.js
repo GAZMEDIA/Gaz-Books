@@ -316,6 +316,8 @@ $('again').onclick = () => { book = null; result = null; $('bookFound').classLis
 
 $('gpSite').onclick = () => q.googlePlay('site');
 $('gpFolder').onclick = () => q.googlePlay('folder');
+$('koboSite').onclick = () => q.kobo('site');
+$('koboFolder').onclick = () => q.kobo('folder');
 $('studioBtn').onclick = () => window.gaz.openStudio();
 // the Gaz account this computer is signed in with
 window.gaz.accountInfo().then((a) => { $('accountBtn').textContent = a.email ? `👤 ${a.name || a.email}` : ''; });
