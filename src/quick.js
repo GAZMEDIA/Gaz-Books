@@ -13,6 +13,7 @@ const { translateBook, translateStrings } = require('./translate');
 const { kdpLanguage } = require('./kdp-languages');
 const kit = require('./kit-offline');
 const { writeGooglePlay } = require('./googleplay');
+const { writeKobo } = require('./kobo');
 const ideas = require('./book-ideas');
 const coverDesign = require('./cover-design');
 const { suggestGenres } = require('./genres');
@@ -166,12 +167,13 @@ async function makeEverything(book0, opts, deps, onProgress = () => {}) {
   // the zip and the Google Play folder are made by finish(), after "Check before printing"
   return { folder, zipPath: path.join(folder, `${safeName(book.title)}.zip`), editions, genre, isbns: opts.isbns || {}, prompt, designRequest, wordsPrompt, promptFile, notes, genres: suggestGenres(book, genre),
     trim: opts.trim || '6x9', source, aboutAuthor: a, suggestion: kit.pullQuote(book), seconds: (Date.now() - t0) / 1000,
-    categories, fromKit: !!mkit, kitFound: mkit ? mk.found(mkit) : null };
+    categories, fromKit: !!mkit, kitFound: mkit ? mk.found(mkit) : null, series: (mkit && mkit.series) || '' };
 }
 
-// The last stage: every language ready for Google Play too, and everything in one zip.
+// The last stage: every language ready for Google Play and Kobo too, and everything in one zip.
 async function finish(res) {
   writeGooglePlay(res.folder, res.editions, { genre: res.genre, genres: res.genres, isbns: res.isbns });
+  writeKobo(res.folder, res.editions, { isbns: res.isbns, categories: res.fromKit ? res.categories : [], genres: res.genres, series: res.series, fromKit: res.fromKit });
   fs.rmSync(res.zipPath, { force: true });
   res.zipPath = await zipAll(res.folder, path.basename(res.zipPath, '.zip'));
   res.finished = true;

@@ -146,6 +146,16 @@ require('./mksample');
   const { coverHtml } = require('../src/cover');
   const ready = coverHtml({ ...en.coverSpec, size: require('../src/cover').coverSize({ trim: '6x9', pages: 120 }), image: 'data:image/jpeg;base64,AA', frontReady: true });
   assert.ok(!ready.includes('<h1>') && ready.includes('class="blurb"'));
+  // the Kobo folder: one per language with the eBook, cover, the kit and the details in Kobo's order
+  await require('../src/quick').finish(made);
+  const koboEn = path.join(kitOut, 'Kobo Writing Life', en.name);
+  const kd = fs.readFileSync(path.join(koboEn, 'Book details (copy into Kobo).txt'), 'utf8');
+  assert.ok(kd.includes(`eBook title: ${en.title}`) && kd.includes(own.description) && kd.includes(own.categories[0]) && !kd.includes(own.categories[3]), kd);
+  assert.ok(kd.includes('Series name: The Delta Tales') && kd.includes('Series number: Two'), kd);
+  assert.ok(fs.existsSync(path.join(koboEn, 'Marketing kit - marketing-kit.txt')));
+  assert.ok(fs.readdirSync(koboEn).some((f) => f.endsWith('.epub')));
+  assert.ok(fs.existsSync(path.join(kitOut, 'Kobo Writing Life', fr.name, `Marketing kit (${fr.name}) - marketing-kit.txt`)));
+  assert.ok(fs.existsSync(path.join(kitOut, 'Kobo Writing Life', 'How to put your books on Kobo.txt')));
   // a kit laid out in tables (Word): the keyword and category columns, not every cell; "About the Book" ends the description
   const tk = mk.parseKit(['A King: His Reign', '1. Amazon book description', 'Paste into the KDP "Description" box.', 'Are you a king?', '• Rise up.', '2. About the Book (90 words)', 'About it.',
     'A. 2 Amazon keywords', 'KDP gives you 7 keyword boxes.', '# | Keyword phrase | Search intent | KDP box', '1 | king in the baggage | title | 1', '2 | ruin and reign | subtitle | 1',

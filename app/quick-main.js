@@ -7,6 +7,7 @@ const path = require('path');
 const { readBook, safeName } = require('../src/engine');
 const { makeEverything, drawCovers, backCover, updateBack, finish, blanks } = require('../src/quick');
 const { writeGooglePlay, isbnOk, PARTNER_CENTER } = require('../src/googleplay');
+const { KWL } = require('../src/kobo');
 const coverDesign = require('../src/cover-design');
 const marketingKit = require('../src/marketing-kit');
 const { KDP_LANGUAGES } = require('../src/kdp-languages');
@@ -284,6 +285,11 @@ module.exports = function quickMain({ getWin, loadSettings, saveSettings, need, 
   ipcMain.handle('quick-google-play', async (_e, what) => {
     if (what === 'site') return shell.openExternal(PARTNER_CENTER);
     if (last) return shell.openPath(path.join(last.folder, 'Google Play Books'));
+    return null;
+  });
+  ipcMain.handle('quick-kobo', async (_e, what) => {
+    if (what === 'site') return shell.openExternal(KWL);
+    if (last) return shell.openPath(path.join(last.folder, 'Kobo Writing Life'));
     return null;
   });
 };

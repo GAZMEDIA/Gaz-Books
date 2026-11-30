@@ -316,6 +316,8 @@ $('again').onclick = () => { book = null; result = null; $('bookFound').classLis
 
 $('gpSite').onclick = () => q.googlePlay('site');
 $('gpFolder').onclick = () => q.googlePlay('folder');
+$('koboSite').onclick = () => q.kobo('site');
+$('koboFolder').onclick = () => q.kobo('folder');
 $('studioBtn').onclick = () => window.gaz.openStudio();
 
 init();
