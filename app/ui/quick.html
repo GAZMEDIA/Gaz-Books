@@ -47,6 +47,7 @@
       <h2>Your marketing kit <span class="opt">(if you have one: GazBook uses it exactly as written)</span></h2>
       <p class="hint">Already have your Amazon description, keywords, categories or cover prompt in a Word, PDF or text file? Put it here. GazBook uses every part you give, word for word, and only makes the parts you don't have. No kit? Skip this: GazBook makes one for you.</p>
       <div class="drop small" id="kitDrop" tabindex="0" role="button" aria-label="Add your marketing kit"><b>📄 Put your marketing kit here</b><br><span class="hint">drag the file(s) here or click. One file or several.</span></div>
+      <p class="error hidden" id="kitError" role="alert"></p>
       <div id="kitFound" class="hidden">
         <p class="success" id="kitHas"></p>
         <p class="hint" id="kitMissing"></p>
@@ -76,7 +77,7 @@
     <details class="more">
       <summary>More options</summary>
       <label>Book size<select id="trim"></select></label>
-      <label>eBook ISBNs, if you have them <span class="opt">(for Google Play; one per language, like: en 9781234567890, fr 9781234567891)</span>
+      <label>eBook ISBNs, if you have them <span class="opt">(for Google Play and Kobo; one per language, like: en 9781234567890, fr 9781234567891)</span>
         <input id="isbns" placeholder="Leave empty if you don't have ISBNs"></label>
     </details>
 
@@ -202,6 +203,12 @@
     <p class="hint">Every language is ready for Google Play in the folder "Google Play Books", with the eBook, the cover, the details to copy and a step-by-step guide.</p>
     <button class="primary" id="gpSite">Open Google Play Partner Center</button>
     <button class="ghost" id="gpFolder">Open the Google Play folder</button>
+  </section>
+  <section class="card gplay">
+    <h2>Sell on Kobo too</h2>
+    <p class="hint">Every language is ready for Kobo Writing Life in the folder "Kobo Writing Life", with the eBook, the cover, your marketing kit, the details to copy and a step-by-step guide.</p>
+    <button class="primary" id="koboSite">Open Kobo Writing Life</button>
+    <button class="ghost" id="koboFolder">Open the Kobo folder</button>
   </section>
   <button class="link" id="back4">← Change the cover or back cover</button>
   <button class="link" id="again">Make another book</button>
