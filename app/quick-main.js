@@ -5,9 +5,10 @@ const { app, ipcMain, dialog, shell, clipboard, nativeImage } = require('electro
 const fs = require('fs');
 const path = require('path');
 const { readBook, safeName } = require('../src/engine');
-const { makeEverything, drawCovers, backCover, updateBack, finish, blanks } = require('../src/quick');
+const { makeEverything, drawCovers, backCover, updateBack, finish, blanks, shortBio: shortBioOf } = require('../src/quick');
 const { writeGooglePlay, isbnOk, PARTNER_CENTER } = require('../src/googleplay');
 const { KWL } = require('../src/kobo');
+const { BACK_TEMPLATES } = require('../src/cover');
 const coverDesign = require('../src/cover-design');
 const marketingKit = require('../src/marketing-kit');
 const { KDP_LANGUAGES } = require('../src/kdp-languages');
@@ -144,7 +145,7 @@ module.exports = function quickMain({ getWin, loadSettings, saveSettings, need, 
       isbns[m[1].toLowerCase()] = v;
     }
     const kit = kitFiles.length ? await marketingKit.readKit(kitFiles) : null;
-    const res = await makeEverything(current.book, { ...o, isbns, folder, kit }, {
+    const res = await makeEverything(current.book, { ...o, isbns, folder, kit, backStyle: loadSettings().backStyle || {} }, {
       offline: (texts, src, tgt, onPart) => offlineTranslate(texts, src, tgt, { onStatus: (msg) => send({ step: msg, p: -1 }), onProgress: onPart }),
       renderCover,
     }, send);
@@ -162,6 +163,7 @@ module.exports = function quickMain({ getWin, loadSettings, saveSettings, need, 
     folder: res.folder, zip: res.zipPath, seconds: res.seconds, genre: res.genre, notes: res.notes,
     editions: res.editions.map((e) => ({ code: e.code, name: e.name, pages: e.pages, printMade: e.printMade, files: e.files.map((f) => path.basename(f)) })),
     back: backCover(res),
+    trimW: (require('../src/kdp').TRIM_SIZES[res.trim] || [6])[0],
     fromKit: !!res.fromKit, kitPrompt: res.fromKit && res.prompt !== res.designRequest ? res.prompt : '',
     blanks: blanks(res),
     finished: !!res.finished,
@@ -265,13 +267,26 @@ module.exports = function quickMain({ getWin, loadSettings, saveSettings, need, 
       offline: (texts, src, tgt, onPart) => offlineTranslate(texts, src, tgt, { onStatus: (msg) => send({ step: msg, p: -1 }), onProgress: onPart }),
       renderCover,
     }, send);
-    // remember the author's words for the next book
+    // remember the author's words (and the back cover's look) for the next book
     const s = loadSettings();
+    if (vals.style) s.backStyle = vals.style;
     const key = (last.editions[0].author || '').trim().toLowerCase();
     const remember = { ...((s.authors || {})[key] || {}), text: vals.bio, photo: vals.photoFile || ((s.authors || {})[key] || {}).photo || '' };
     saveSettings({ ...s, authors: { ...(s.authors || {}), [key]: remember }, lastAuthor: remember });
     return withWrap(summary(last));
   });
+  // the back cover's look, tried on the original's cover at once (nothing is saved until "Show the changes")
+  ipcMain.handle('quick-preview-back', async (_e, style, words = {}) => {
+    const e = last && (last.editions.find((x) => x.code === last.source) || last.editions[0]);
+    if (!e || !previewCover) return '';
+    const w = {};
+    if (words.tagline !== undefined) w.tagline = words.tagline;
+    if (words.desc !== undefined) w.blurb = words.desc;
+    if (words.bio !== undefined) w.bio = shortBioOf(words.bio);
+    if (words.photo !== undefined) w.authorPhoto = words.photo || '';
+    return previewCover({ ...e.coverSpec, ...w, back: style || {}, bioHeading: (style && style.headingText) || 'About the author' }).catch(() => '');
+  });
+  ipcMain.handle('quick-back-templates', () => Object.entries(BACK_TEMPLATES).map(([id, t]) => ({ id, ...t })));
   // the last stage: Google Play folder and the zip
   ipcMain.handle('quick-finish', async () => {
     if (!last) throw new Error('Make your books first.');

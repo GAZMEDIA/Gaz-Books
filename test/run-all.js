@@ -165,5 +165,19 @@ require('./mksample');
   assert.deepStrictEqual(tk.categories, ['Religion › Christian Living', 'Self-Help › Motivational']);
   assert.deepStrictEqual(await mk.translateLines(['#', '1', '• rise'], async (l) => l.map((x) => x.toUpperCase())), ['#', '1', '• RISE']);
   console.log('marketing kit ok');
+
+  // the back cover's look: ready-made designs, and the author's changes on top
+  const cv = require('../src/cover');
+  assert.ok(Object.keys(cv.BACK_TEMPLATES).length >= 6);
+  const L0 = cv.backLook({}, 6);
+  assert.strictEqual(L0.template, 'classic'); assert.strictEqual(L0.descPt, 11.5); assert.strictEqual(L0.bioPt, 11); assert.strictEqual(L0.bioItalic, false);
+  const L1 = cv.backLook({ template: 'bold', bioPt: 14, ink: '#ffcc00' }, 6);
+  assert.ok(L1.bioBold && L1.heading && L1.bioPt === 14 && L1.descPt === 12.5 && L1.ink === '#ffcc00');
+  const spec0 = { size: cv.coverSize({ trim: '6x9', pages: 200 }), title: 'T', author: 'A', blurb: 'Words.', bio: 'Ada writes.' };
+  const h1 = cv.coverHtml({ ...spec0, back: { template: 'bold' }, bioHeading: 'Über die Autorin' });
+  assert.ok(h1.includes('<h4>Über die Autorin</h4>') && /\.back \.bio\{font-size:12pt;font-style:normal;font-weight:700/.test(h1));
+  assert.ok(!cv.coverHtml({ ...spec0, back: { template: 'minimal' } }).includes('<h4>'));
+  assert.ok(cv.coverHtml({ ...spec0, back: { template: 'light' } }).includes('rgba(253,249,240,.93)'));
+  console.log('back cover looks ok');
   console.log('All good.');
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -42,6 +42,8 @@ contextBridge.exposeInMainWorld('gaz', {
     prompt: () => ipcRenderer.invoke('quick-prompt'),
     googlePlay: (what) => ipcRenderer.invoke('quick-google-play', what),
     kobo: (what) => ipcRenderer.invoke('quick-kobo', what),
+    previewBack: (style, words) => ipcRenderer.invoke('quick-preview-back', style, words),
+    backTemplates: () => ipcRenderer.invoke('quick-back-templates'),
     updateBack: (vals) => ipcRenderer.invoke('quick-update-back', vals),
     finish: () => ipcRenderer.invoke('quick-finish'),
     pickPicture: (card, ready) => ipcRenderer.invoke('quick-pick-picture', card, ready),

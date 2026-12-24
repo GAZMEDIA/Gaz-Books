@@ -249,7 +249,7 @@ let backPhoto = null;
 let dirty = false;
 function showWrap(r) {
   $('wrapImg').classList.toggle('hidden', !r.wrap);
-  if (r.wrap) $('wrapImg').src = r.wrap;
+  if (r.wrap) { $('wrapImg').src = r.wrap; $('lookImg').src = r.wrap; $('lookImg').classList.remove('hidden'); }
 }
 function showBack(b) {
   if (!b) return;
@@ -259,6 +259,7 @@ function showBack(b) {
   $('suggest').classList.toggle('hidden', !suggestion);
   backPhoto = b.photo ? { photo: b.photo, photoGrey: (photo && photo.photoGrey) || b.photo, file: photo && photo.file } : null;
   setBackPhoto();
+  setLook(b.style || {});
   dirty = false;
 }
 let suggestion = '';
@@ -280,6 +281,7 @@ async function applyBack() {
     title: $('bTitle').value.trim(), subtitle: $('bSub').value.trim(), author: $('bAuthor').value.trim(),
     tagline: $('bTag').value.trim(), desc: $('bDesc').value.trim(), bio: $('bBio').value.trim(),
     photo: backPhoto && backPhoto.photo, photoGrey: backPhoto && backPhoto.photoGrey, photoFile: backPhoto && backPhoto.file,
+    style: lookStyle(),
   }));
   $('bUpdate').disabled = false; $('finishBtn').disabled = false; $('bStatus').textContent = '';
   if (!r) return false;
@@ -291,6 +293,83 @@ async function applyBack() {
   return true;
 }
 $('bUpdate').onclick = applyBack;
+
+// ---------------------------------------------------------------- the back cover's look
+// A ready-made design (template) plus the author's own changes. Every change is
+// shown at once on the original's cover; "Use this look" puts it on every language.
+let templates = [];
+let look = { template: 'classic' };
+const LOOK_IDS = { descPt: 'lDesc', bioPt: 'lBio' };
+function usual(id) { const t = templates.find((x) => x.id === look.template) || templates[0] || {}; return t[id]; }
+function baseSize() { return (result && result.trimW && result.trimW < 5.6) ? 10.5 : 11.5; }
+function shown(k) { // the value the panel shows: the author's change, or the design's own
+  if (look[k] !== undefined && look[k] !== '') return look[k];
+  const u = usual(k);
+  if (k === 'descPt') return baseSize() + (Number(u) || 0);
+  if (k === 'bioPt') return baseSize() - 0.5 + (Number(u) || 0);
+  return u;
+}
+function setLook(style) {
+  look = { template: 'classic', ...style };
+  drawLook();
+}
+function drawLook() {
+  for (const b of document.querySelectorAll('.tpl')) b.classList.toggle('on', b.dataset.id === look.template);
+  $('lDesc').value = shown('descPt'); $('lDescOut').textContent = `${shown('descPt')} pt`;
+  $('lBio').value = shown('bioPt'); $('lBioOut').textContent = `${shown('bioPt')} pt`;
+  $('lBold').checked = !!shown('bioBold'); $('lItalic').checked = !!shown('bioItalic');
+  $('lHeading').checked = !!shown('heading'); $('lTwo').checked = shown('layout') === 'two';
+  $('lHeadText').value = look.headingText || ''; $('lHeadText').disabled = !$('lHeading').checked;
+  $('lAlign').value = shown('align') || 'justify'; $('lPhoto').value = shown('photo') || 'm';
+  $('lShape').value = shown('photoShape') || 'round'; $('lBox').value = shown('box') || 'auto';
+  if (look.ink) $('lInk').value = look.ink;
+  $('lInkAuto').classList.toggle('hidden', !look.ink);
+}
+function lookStyle() { return { ...look }; }
+let previewTimer = null;
+function previewLook() {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(async () => {
+    $('lStatus').textContent = 'Drawing…';
+    const img = await window.gaz.quick.previewBack(lookStyle(), { tagline: $('bTag').value.trim(), desc: $('bDesc').value.trim(), bio: $('bBio').value.trim(), photo: backPhoto && backPhoto.photo }).catch(() => '');
+    $('lStatus').textContent = '';
+    if (img) { $('lookImg').src = img; $('lookImg').classList.remove('hidden'); }
+  }, 350);
+}
+function change(k, v) { look[k] = v; drawLook(); previewLook(); }
+$('lDesc').oninput = () => change('descPt', Number($('lDesc').value));
+$('lBio').oninput = () => change('bioPt', Number($('lBio').value));
+$('lBold').onchange = () => change('bioBold', $('lBold').checked);
+$('lItalic').onchange = () => change('bioItalic', $('lItalic').checked);
+$('lHeading').onchange = () => change('heading', $('lHeading').checked);
+$('lTwo').onchange = () => change('layout', $('lTwo').checked ? 'two' : 'one');
+$('lHeadText').oninput = () => change('headingText', $('lHeadText').value);
+$('lAlign').onchange = () => change('align', $('lAlign').value);
+$('lPhoto').onchange = () => change('photo', $('lPhoto').value);
+$('lShape').onchange = () => change('photoShape', $('lShape').value);
+$('lBox').onchange = () => change('box', $('lBox').value);
+$('lInk').oninput = () => change('ink', $('lInk').value);
+$('lInkAuto').onclick = () => change('ink', '');
+$('lReset').onclick = () => { look = { template: look.template }; drawLook(); previewLook(); };
+$('lApply').onclick = async () => {
+  $('lApply').disabled = true;
+  const ok = await applyBack();
+  $('lApply').disabled = false;
+  $('lStatus').textContent = ok ? 'Done: every language now has this back cover.' : '';
+  if (ok && result.wrap) { $('lookImg').src = result.wrap; $('lookImg').classList.remove('hidden'); }
+};
+window.gaz.quick.backTemplates().then((list) => {
+  templates = list;
+  $('tpls').innerHTML = '';
+  for (const t of list) {
+    const b = document.createElement('button');
+    b.className = 'tpl'; b.dataset.id = t.id; b.setAttribute('role', 'radio');
+    b.innerHTML = `<b></b><span></span>`; b.querySelector('b').textContent = t.name; b.querySelector('span').textContent = t.about;
+    b.onclick = () => { look = { template: t.id }; drawLook(); previewLook(); };
+    $('tpls').appendChild(b);
+  }
+  drawLook();
+});
 
 // ---------------------------------------------------------------- finish → screen 4
 

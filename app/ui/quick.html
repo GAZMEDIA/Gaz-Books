@@ -186,6 +186,41 @@
     <span class="hint" id="bStatus"></span>
   </section>
 
+  <section class="card" id="lookCard">
+    <h2>How your back cover looks <span class="opt">(pick a ready-made design, then change anything)</span></h2>
+    <div class="tpls" id="tpls" role="radiogroup" aria-label="Ready-made back covers"></div>
+    <div class="look">
+      <div class="look-ctrls">
+        <label>Description text size <output id="lDescOut"></output>
+          <input type="range" id="lDesc" min="8" max="16" step="0.5"></label>
+        <label>"About the author" text size <output id="lBioOut"></output>
+          <input type="range" id="lBio" min="8" max="16" step="0.5"></label>
+        <div class="ticks">
+          <label class="tick"><input type="checkbox" id="lBold"> <b>Bold</b> author text</label>
+          <label class="tick"><input type="checkbox" id="lItalic"> <i>Italic</i> author text</label>
+          <label class="tick"><input type="checkbox" id="lHeading"> "About the author" heading</label>
+          <label class="tick"><input type="checkbox" id="lTwo"> Author in a panel of their own</label>
+        </div>
+        <label>Heading words <input id="lHeadText" placeholder="About the author"></label>
+        <div class="grid2">
+          <label>Line up the words<select id="lAlign"><option value="justify">Even edges (justified)</option><option value="left">Left</option><option value="center">Centred</option></select></label>
+          <label>Author photo<select id="lPhoto"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option></select></label>
+          <label>Photo shape<select id="lShape"><option value="round">Round</option><option value="square">Square</option></select></label>
+          <label>Box behind the words<select id="lBox"><option value="auto">Automatic</option><option value="dark">Dark</option><option value="light">Light (cream)</option><option value="none">No box</option></select></label>
+          <label>Text colour <span class="opt">(empty = automatic)</span>
+            <span class="colour"><input type="color" id="lInk" value="#ffffff"><button class="link" id="lInkAuto">Automatic</button></span></label>
+        </div>
+        <button class="link" id="lReset">Back to the design's own settings</button>
+      </div>
+      <div class="look-prev">
+        <img id="lookImg" class="hidden" alt="Your paperback cover with this back cover look">
+        <p class="hint" id="lookHint">The cover here changes as you choose. Press "Use this look" to put it on every language.</p>
+        <button class="primary" id="lApply">Use this look on every language</button>
+        <span class="hint" id="lStatus"></span>
+      </div>
+    </div>
+  </section>
+
   <div class="actions">
     <button class="link" id="back3">← Back</button>
     <button class="primary huge" id="finishBtn">Finish my books</button>

@@ -60,6 +60,58 @@ const STYLES = {
   elegant: { title: 'Crimson', body: 'Crimson', titleCase: 'uppercase', spacing: '0.12em' },
 };
 
+// ---------------------------------------------------------------- the back cover's look
+// Ready-made back covers. The author picks one, then can change any part in
+// the editing panel (sizes, bold, italic, heading, alignment, photo, text box,
+// colour). Sizes are in points; 0 means "the usual size for this book size".
+const BACK_TEMPLATES = {
+  classic: { name: 'Classic', about: 'Description and author together in one box, easy to read.',
+    descPt: 0, bioPt: 0, bioBold: false, bioItalic: false, heading: false, align: 'justify', photo: 'm', photoShape: 'round', box: 'auto', layout: 'one' },
+  bold: { name: 'Bold', about: 'Bigger words, the author in bold under an "About the author" heading.',
+    descPt: 1, bioPt: 1, bioBold: true, bioItalic: false, heading: true, align: 'justify', photo: 'm', photoShape: 'round', box: 'auto', layout: 'one' },
+  centred: { name: 'Centred', about: 'Everything centred, a large photo above the author\'s words.',
+    descPt: 0, bioPt: 0, bioBold: false, bioItalic: false, heading: true, align: 'center', photo: 'l', photoShape: 'round', box: 'auto', layout: 'one' },
+  light: { name: 'Light panel', about: 'A cream panel with dark words: clear on any picture.',
+    descPt: 0, bioPt: 0, bioBold: false, bioItalic: false, heading: true, align: 'justify', photo: 'm', photoShape: 'square', box: 'light', layout: 'one' },
+  spotlight: { name: 'Author spotlight', about: 'The author gets a panel of their own, with a large photo.',
+    descPt: 0, bioPt: 0.5, bioBold: false, bioItalic: false, heading: true, align: 'justify', photo: 'l', photoShape: 'round', box: 'auto', layout: 'two' },
+  minimal: { name: 'Minimal', about: 'No box, a big top line, words straight on the cover.',
+    descPt: 0, bioPt: 0, bioBold: false, bioItalic: false, heading: false, align: 'left', photo: 's', photoShape: 'round', box: 'none', layout: 'one', bigTag: true },
+};
+const BACK_KEYS = ['descPt', 'bioPt', 'bioBold', 'bioItalic', 'heading', 'headingText', 'align', 'photo', 'photoShape', 'box', 'ink', 'layout', 'bigTag'];
+
+// The look to use: the template, with every part the author changed on top.
+// Sizes come back in points for this book size.
+function backLook(back = {}, trimW = 6) {
+  const t = BACK_TEMPLATES[back.template] || BACK_TEMPLATES.classic;
+  const out = { template: BACK_TEMPLATES[back.template] ? back.template : 'classic', ...t, headingText: 'About the author', ink: '' };
+  for (const k of BACK_KEYS) if (back[k] !== undefined && back[k] !== null && back[k] !== '') out[k] = back[k];
+  const base = trimW < 5.6 ? 10.5 : 11.5;
+  // a size under 6 is a change from the usual size (the template's); 6 and up is the size itself
+  const pt = (v, usual) => (Number(v) >= 6 ? Number(v) : usual + (Number(v) || 0));
+  out.descPt = Math.min(16, pt(out.descPt, base));
+  out.bioPt = Math.min(16, pt(out.bioPt, base - 0.5));
+  return out;
+}
+
+function backCss(L, { ink, wrap, img, st, s }) {
+  const photo = { s: 0.65, m: 0.9, l: 1.2 }[L.photo] || 0.9;
+  const radius = L.photoShape === 'square' ? '0.06in' : '50%';
+  const colour = L.ink || (L.box === 'light' ? '#24201c' : ink);
+  const box = { light: 'rgba(253,249,240,.93)', dark: 'rgba(0,0,0,.55)', none: 'transparent' }[L.box] || (wrap && img ? 'rgba(0,0,0,.42)' : 'transparent');
+  const centred = L.align === 'center';
+  return `
+.back .box{background:${box};color:${colour}}
+.back .blurb p{font-size:${L.descPt}pt;text-align:${L.align}}
+.back .tag{text-align:${centred ? 'center' : 'left'}${L.bigTag ? `;font-size:${Math.min(0.34, s.trimW * 0.058)}in` : ''}}
+.back .bio{font-size:${L.bioPt}pt;font-style:${L.bioItalic ? 'italic' : 'normal'};font-weight:${L.bioBold ? 700 : 400};opacity:1;text-align:${L.align}}
+.back .bio p{margin-bottom:0.06in}
+.back .bio h4{font-family:${st.title},serif;font-weight:normal;font-style:normal;font-size:${(L.bioPt + 2.5).toFixed(1)}pt;margin:0 0 0.08in;letter-spacing:.04em;text-align:${centred ? 'center' : 'left'}}
+.back .bio .ap{width:${photo}in;height:${photo}in;border-radius:${radius};border-color:${colour}${centred ? ';float:none;display:block;margin:0 auto 0.12in' : ''}}
+${L.layout === 'two' ? `.back .bio{margin-top:0.26in;padding:0.18in 0.2in;border-left:0.06in solid ${colour};background:${L.box === 'light' ? 'rgba(0,0,0,.05)' : 'rgba(255,255,255,.08)'};border-radius:0.04in}` : ''}
+${L.box === 'none' ? '.back .box{padding-left:0;padding-right:0}' : ''}`;
+}
+
 // The words of a design card (see src/cover-design.js) as CSS.
 function designCss(D, s) {
   const W = s.trimW;
@@ -97,6 +149,7 @@ function coverHtml(spec) {
   const ink = (D && D.back.ink) || spec.ink || '#ffffff';
   const wrap = spec.imageMode !== 'front';
   const safe = BLEED + 0.25; // keep words well inside the trim
+  const look = backLook(spec.back, s.trimW);
   const spineWords = s.spineText ? `${esc(spec.title)}<span class="sep"></span>${esc(spec.author)}` : '';
   const guides = spec.guides ? `
 <div class="g" style="left:${BLEED}in;top:${BLEED}in;right:${BLEED}in;bottom:${BLEED}in;border:1px dashed #f0f"></div>
@@ -132,13 +185,14 @@ body{position:relative;background:${bg};color:${ink};font-family:${st.body},seri
 .barcode{position:absolute;right:0.25in;bottom:${BLEED + 0.25}in;width:${BARCODE.w}in;height:${BARCODE.h}in;background:#fff;color:#999;font:8pt sans-serif;display:flex;align-items:center;justify-content:center}
 .g{position:absolute;pointer-events:none}
 ${D ? designCss(D, s) : ''}
+${backCss(look, { ink, wrap, img, st, s })}
 ${D ? `.spine .w{font-family:"${D.title.font}",serif;font-weight:${D.title.weight};color:${D.back.accent || D.title.colour}}
 .back .tag{font-family:"${D.title.font}",serif;font-weight:${D.title.weight};color:${D.back.accent || D.title.colour};text-transform:none}` : ''}
 </style></head><body>
 ${img && wrap ? `<div class="art" style="left:0;right:0"></div>` : ''}
 ${img && !wrap ? `<div class="art" style="left:${s.front.x}in;width:${s.front.w}in"></div>` : ''}
 <div class="panel back" style="left:0;width:${s.back.w}in">
-  <div class="box">${spec.tagline ? `<div class="tag">${esc(spec.tagline)}</div>` : ''}<div class="blurb">${paras(spec.blurb)}</div>${spec.bio || spec.authorPhoto ? `<div class="bio">${spec.authorPhoto ? `<img class="ap" src="${spec.authorPhoto}" alt="">` : ''}${paras(spec.bio)}</div>` : ''}</div>
+  <div class="box">${spec.tagline ? `<div class="tag">${esc(spec.tagline)}</div>` : ''}<div class="blurb">${paras(spec.blurb)}</div>${spec.bio || spec.authorPhoto ? `<div class="bio">${spec.authorPhoto ? `<img class="ap" src="${spec.authorPhoto}" alt="">` : ''}${look.heading && spec.bio ? `<h4>${esc(spec.bioHeading || look.headingText)}</h4>` : ''}${paras(spec.bio)}</div>` : ''}</div>
   <div class="barcode">${spec.guides ? 'Barcode area (KDP adds it)' : ''}</div>
 </div>
 <div class="panel spine" style="left:${s.spineBox.x}in;width:${s.spine}in">${spineWords ? `<div class="in"><div class="w">${spineWords}</div></div>` : ''}</div>
@@ -165,7 +219,7 @@ ${guides}
   }
   function fit() {
     var box = document.querySelector('.back .box');
-    shrink(box, '.tag, .blurb p, .bio p', function () { return box.scrollHeight <= box.clientHeight + 1; }, 8);
+    shrink(box, '.tag, .blurb p, .bio p, .bio h4', function () { return box.scrollHeight <= box.clientHeight + 1; }, 8);
     var h1 = document.querySelector('.front h1');
     var lh = h1 && parseFloat(getComputedStyle(h1).lineHeight);
     shrink(h1, '', function () { return h1.scrollWidth <= h1.clientWidth + 1 && h1.offsetHeight <= lh * 4.2; }, 14);
@@ -212,4 +266,4 @@ function imagePrompts({ title, genre, mood, setting, details, size }) {
   };
 }
 
-module.exports = { coverSize, coverHtml, imagePrompts, printEstimate, PAPER, BLEED, BARCODE, SPINE_TEXT_MIN_PAGES, SPINE_EDGE, SPINE_SAFE };
+module.exports = { BACK_TEMPLATES, backLook, coverSize, coverHtml, imagePrompts, printEstimate, PAPER, BLEED, BARCODE, SPINE_TEXT_MIN_PAGES, SPINE_EDGE, SPINE_SAFE };

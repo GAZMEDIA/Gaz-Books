@@ -120,11 +120,11 @@ async function makeEverything(book0, opts, deps, onProgress = () => {}) {
       const name = (kdpLanguage(code) || {}).name || code;
       const b = await translateBook(book, tr(code), (p) => report(code, `Translating into ${name}`, p * 0.85));
       const allKeys = kitKeys || words.keys;
-      const list = [words.desc, words.amazonDesc, allKeys.join('\n'), words.quote, words.bio, words.shortBio];
-      const [desc, amazonDesc, keys, quote, bio, sbio] = await translateStrings(list, tr(code));
+      const list = [words.desc, words.amazonDesc, allKeys.join('\n'), words.quote, words.bio, words.shortBio, (opts.backStyle && opts.backStyle.headingText) || 'About the author'];
+      const [desc, amazonDesc, keys, quote, bio, sbio, heading] = await translateStrings(list, tr(code));
       const tk = keys.split('\n').map((k) => k.trim()).filter(Boolean);
       const p = kitKeys ? asGiven(tk) : { boxes: tk, extra: [] }; // the author's keywords, translated one by one, same order
-      return { book: b, words: { desc, amazonDesc, keys: p.boxes, extraKeys: p.extra, quote, bio, shortBio: sbio } };
+      return { book: b, words: { desc, amazonDesc, keys: p.boxes, extraKeys: p.extra, quote, bio, shortBio: sbio, heading } };
     });
     chain = job.catch(() => {});
     return job;
@@ -150,6 +150,8 @@ async function makeEverything(book0, opts, deps, onProgress = () => {}) {
       trim: opts.trim || '6x9', pages: res.pageCount, paper: 'white', title: res.book.title, subtitle: res.book.subtitle || '',
       author: res.book.author || '', tagline: w.quote, blurb: w.desc.replace(/\n?Inside this book:[\s\S]*$/, '').trim() || w.desc,
       bio: w.shortBio, authorPhoto: a.photo || '', imageMode: 'front', ...look,
+      back: { ...(opts.backStyle || {}) }, // the back cover's look (src/cover.js BACK_TEMPLATES)
+      bioHeading: w.heading || (opts.backStyle && opts.backStyle.headingText) || '',
     };
     save(`${base} - Amazon listing.txt`, kit.listingText({ lang, title: res.book.title, subtitle: res.book.subtitle, author: res.book.author, desc: w.amazonDesc, keys: w.keys, extraKeys: w.extraKeys, categories, bio: w.bio, pages: res.pageCount, printMade: pdfMade, fromKit: !!mkit }));
     // the author's own marketing kit, as it came (translated line by line for other languages)
@@ -197,7 +199,8 @@ const blurbOf = (desc) => String(desc || '').replace(/\n?Inside this book:[\s\S]
 function backCover(res) {
   const e = res.editions.find((x) => x.code === res.source) || res.editions[0];
   return { title: e.title, subtitle: e.subtitle, author: e.author,
-    tagline: e.words.quote, desc: blurbOf(e.words.desc), bio: e.words.bio, photo: res.aboutAuthor.photo || '', suggestion: res.suggestion || '' };
+    tagline: e.words.quote, desc: blurbOf(e.words.desc), bio: e.words.bio, photo: res.aboutAuthor.photo || '', suggestion: res.suggestion || '',
+    style: { ...((e.coverSpec && e.coverSpec.back) || {}) } };
 }
 
 // The author changed the back cover: translate the new words for every language,
@@ -210,13 +213,16 @@ async function updateBack(res, vals, deps, onProgress = () => {}) {
   const subtitle = vals.subtitle !== undefined ? vals.subtitle : src.subtitle;
   const author = vals.author || src.author;
   const namesChanged = title !== src.title || subtitle !== src.subtitle;
-  const list = [vals.desc || '', vals.tagline || '', vals.bio || '', shortBio(vals.bio)];
+  // the back cover's look, the same in every language; its "About the author" heading is translated
+  const style = vals.style ? { ...vals.style } : null;
+  const heading = (style && style.headingText) || 'About the author';
+  const list = [vals.desc || '', vals.tagline || '', vals.bio || '', shortBio(vals.bio), heading];
   let n = 0;
   for (const ed of res.editions) {
     onProgress({ step: `Updating ${ed.name}`, p: n++ / res.editions.length });
     const tr = { engine: 'offline', target: ed.code, language: ed.name, source: res.source, offline: deps.offline };
     const own = ed.code === res.source;
-    const [desc, quote, bio, sbio] = own || !list.some(Boolean) ? list : await translateStrings(list, tr);
+    const [desc, quote, bio, sbio, head] = own || !list.some(Boolean) ? list : await translateStrings(list, tr);
     Object.assign(ed.words, { desc, quote, bio, shortBio: sbio });
     if (!res.fromKit) ed.words.amazonDesc = desc; // a kit's Amazon description stays exactly as the author wrote it
     // the cover words: the author's name is the same everywhere; title and subtitle are translated
@@ -256,6 +262,7 @@ async function updateBack(res, vals, deps, onProgress = () => {}) {
     }
     fs.writeFileSync(path.join(ed.dir, `${ed.base} - Amazon listing.txt`), kit.listingText({ lang: ed.lang, title: ed.title, subtitle: ed.subtitle, author: ed.author, desc: ed.words.amazonDesc || desc, keys: ed.words.keys, extraKeys: ed.words.extraKeys || [], categories: res.categories || kit.GENRES[res.genre].categories, bio, pages: ed.pages, printMade: ed.printMade, fromKit: !!res.fromKit }));
     Object.assign(ed.coverSpec, { title: ed.title, subtitle: ed.subtitle, author, tagline: quote, blurb: blurbOf(desc), bio: sbio, authorPhoto: vals.photo || '', pages: ed.pages });
+    if (style) Object.assign(ed.coverSpec, { back: style, bioHeading: head || heading });
     if (deps.renderCover) await drawCovers(ed, deps.renderCover);
   }
   if (namesChanged) { // the zip takes the new title too
