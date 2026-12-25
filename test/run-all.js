@@ -168,7 +168,8 @@ require('./mksample');
 
   // the back cover's look: ready-made designs, and the author's changes on top
   const cv = require('../src/cover');
-  assert.ok(Object.keys(cv.BACK_TEMPLATES).length >= 6);
+  assert.ok(Object.keys(cv.BACK_TEMPLATES).length >= 17);
+  assert.ok(cv.coverHtml({ size: cv.coverSize({ trim: '6x9', pages: 200 }), title: 'T', author: 'A', blurb: 'W', bio: 'B', back: { template: 'gold' } }).includes('double #d4af37'));
   const L0 = cv.backLook({}, 6);
   assert.strictEqual(L0.template, 'classic'); assert.strictEqual(L0.descPt, 11.5); assert.strictEqual(L0.bioPt, 11); assert.strictEqual(L0.bioItalic, false);
   const L1 = cv.backLook({ template: 'bold', bioPt: 14, ink: '#ffcc00' }, 6);

@@ -200,6 +200,10 @@
           <label class="tick"><input type="checkbox" id="lItalic"> <i>Italic</i> author text</label>
           <label class="tick"><input type="checkbox" id="lHeading"> "About the author" heading</label>
           <label class="tick"><input type="checkbox" id="lTwo"> Author in a panel of their own</label>
+          <label class="tick"><input type="checkbox" id="lCaps"> Heading in CAPITALS</label>
+          <label class="tick"><input type="checkbox" id="lDivider"> A line between description and author</label>
+          <label class="tick"><input type="checkbox" id="lLead"> Big first paragraph</label>
+          <label class="tick"><input type="checkbox" id="lRounded"> Rounded box corners</label>
         </div>
         <label>Heading words <input id="lHeadText" placeholder="About the author"></label>
         <div class="grid2">
@@ -207,6 +211,10 @@
           <label>Author photo<select id="lPhoto"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option></select></label>
           <label>Photo shape<select id="lShape"><option value="round">Round</option><option value="square">Square</option></select></label>
           <label>Box behind the words<select id="lBox"><option value="auto">Automatic</option><option value="dark">Dark</option><option value="light">Light (cream)</option><option value="none">No box</option></select></label>
+          <label>Letters<select id="lFont"><option value="book">Book (like the inside)</option><option value="clean">Clean and plain</option></select></label>
+          <label>Frame<select id="lFrame"><option value="none">None</option><option value="line">Thin line</option><option value="double">Double line</option><option value="bar">Bar on top</option><option value="corners">Corners</option></select></label>
+          <label>Accent colour <span class="opt">(heading, lines, frame)</span>
+            <span class="colour"><input type="color" id="lAccent" value="#d4af37"><button class="link" id="lAccentAuto">Design's own</button></span></label>
           <label>Text colour <span class="opt">(empty = automatic)</span>
             <span class="colour"><input type="color" id="lInk" value="#ffffff"><button class="link" id="lInkAuto">Automatic</button></span></label>
         </div>

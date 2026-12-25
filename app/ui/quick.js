@@ -322,6 +322,11 @@ function drawLook() {
   $('lHeadText').value = look.headingText || ''; $('lHeadText').disabled = !$('lHeading').checked;
   $('lAlign').value = shown('align') || 'justify'; $('lPhoto').value = shown('photo') || 'm';
   $('lShape').value = shown('photoShape') || 'round'; $('lBox').value = shown('box') || 'auto';
+  $('lCaps').checked = !!shown('caps'); $('lDivider').checked = !!shown('divider');
+  $('lLead').checked = !!shown('lead'); $('lRounded').checked = !!shown('rounded');
+  $('lFont').value = shown('font') || 'book'; $('lFrame').value = shown('frame') || 'none';
+  if (shown('accent')) $('lAccent').value = shown('accent');
+  $('lAccentAuto').classList.toggle('hidden', !look.accent);
   if (look.ink) $('lInk').value = look.ink;
   $('lInkAuto').classList.toggle('hidden', !look.ink);
 }
@@ -349,6 +354,14 @@ $('lPhoto').onchange = () => change('photo', $('lPhoto').value);
 $('lShape').onchange = () => change('photoShape', $('lShape').value);
 $('lBox').onchange = () => change('box', $('lBox').value);
 $('lInk').oninput = () => change('ink', $('lInk').value);
+$('lCaps').onchange = () => change('caps', $('lCaps').checked);
+$('lDivider').onchange = () => change('divider', $('lDivider').checked);
+$('lLead').onchange = () => change('lead', $('lLead').checked);
+$('lRounded').onchange = () => change('rounded', $('lRounded').checked);
+$('lFont').onchange = () => change('font', $('lFont').value);
+$('lFrame').onchange = () => change('frame', $('lFrame').value);
+$('lAccent').oninput = () => change('accent', $('lAccent').value);
+$('lAccentAuto').onclick = () => change('accent', '');
 $('lInkAuto').onclick = () => change('ink', '');
 $('lReset').onclick = () => { look = { template: look.template }; drawLook(); previewLook(); };
 $('lApply').onclick = async () => {

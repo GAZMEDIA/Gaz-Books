@@ -77,8 +77,34 @@ const BACK_TEMPLATES = {
     descPt: 0, bioPt: 0.5, bioBold: false, bioItalic: false, heading: true, align: 'justify', photo: 'l', photoShape: 'round', box: 'auto', layout: 'two' },
   minimal: { name: 'Minimal', about: 'No box, a big top line, words straight on the cover.',
     descPt: 0, bioPt: 0, bioBold: false, bioItalic: false, heading: false, align: 'left', photo: 's', photoShape: 'round', box: 'none', layout: 'one', bigTag: true },
+  elegant: { name: 'Elegant', about: 'Centred, a thin double frame, spaced capital heading and a fine line.',
+    descPt: 0, bioPt: 0, heading: true, caps: true, align: 'center', photo: 'm', photoShape: 'round', box: 'auto', frame: 'double', divider: true, font: 'book' },
+  modern: { name: 'Modern', about: 'Clean plain letters, square photo and a coloured bar.',
+    descPt: 0, bioPt: 0, heading: true, caps: true, align: 'left', photo: 'm', photoShape: 'square', box: 'dark', font: 'clean', accent: '#e8731a', frame: 'bar' },
+  magazine: { name: 'Magazine', about: 'A big first paragraph, a line, then the author in a side panel.',
+    descPt: 0, bioPt: 0, heading: true, align: 'justify', photo: 'l', photoShape: 'round', box: 'auto', layout: 'two', lead: true, divider: true },
+  framed: { name: 'Framed', about: 'A dark box with a thin frame around the words.',
+    descPt: 0, bioPt: 0, heading: true, align: 'justify', photo: 'm', photoShape: 'round', box: 'dark', frame: 'line' },
+  faith: { name: 'Faith', about: 'Centred, warm gold heading and lines, gentle italic author words.',
+    descPt: 0.5, bioPt: 0, bioItalic: true, heading: true, align: 'center', photo: 'm', photoShape: 'round', box: 'auto', accent: '#d9b45a', divider: true, frame: 'corners' },
+  children: { name: "Children's", about: 'Big friendly words, a large photo and a soft cream box.',
+    descPt: 1.5, bioPt: 1, bioBold: true, heading: true, align: 'left', photo: 'l', photoShape: 'round', box: 'light', rounded: true, font: 'clean' },
+  thriller: { name: 'Thriller', about: 'Tall capital top line, red accent, dark box, sharp edges.',
+    descPt: 0, bioPt: 0, heading: true, caps: true, align: 'left', photo: 'm', photoShape: 'square', box: 'dark', accent: '#d23b2f', bigTag: true, frame: 'bar', tagFont: 'tall' },
+  romance: { name: 'Romance', about: 'Soft rose accent, centred, gentle corners and italic author words.',
+    descPt: 0, bioPt: 0, bioItalic: true, heading: true, align: 'center', photo: 'm', photoShape: 'round', box: 'auto', accent: '#f0a6b8', frame: 'corners', rounded: true },
+  business: { name: 'Business', about: 'Plain and clear for non-fiction: left aligned, blue bar, square photo.',
+    descPt: 0, bioPt: 0, heading: true, caps: true, align: 'left', photo: 's', photoShape: 'square', box: 'light', accent: '#1f5fa8', frame: 'bar', font: 'clean', divider: true },
+  gold: { name: 'Gold edge', about: 'A gold frame and gold heading on a dark box: rich and classic.',
+    descPt: 0, bioPt: 0, bioBold: false, heading: true, caps: true, align: 'justify', photo: 'm', photoShape: 'round', box: 'dark', accent: '#d4af37', frame: 'double' },
+  big: { name: 'Easy to read', about: 'The largest words for older readers, nothing fancy.',
+    descPt: 2, bioPt: 2, heading: true, align: 'left', photo: 'm', photoShape: 'round', box: 'dark', font: 'clean' },
 };
-const BACK_KEYS = ['descPt', 'bioPt', 'bioBold', 'bioItalic', 'heading', 'headingText', 'align', 'photo', 'photoShape', 'box', 'ink', 'layout', 'bigTag'];
+const BACK_DEFAULTS = { descPt: 0, bioPt: 0, bioBold: false, bioItalic: false, heading: false, caps: false, align: 'justify', photo: 'm', photoShape: 'round', box: 'auto', layout: 'one',
+  bigTag: false, frame: 'none', divider: false, lead: false, font: 'book', accent: '', rounded: false, tagFont: '' };
+for (const k of Object.keys(BACK_TEMPLATES)) BACK_TEMPLATES[k] = { ...BACK_DEFAULTS, ...BACK_TEMPLATES[k] };
+const BACK_KEYS = ['descPt', 'bioPt', 'bioBold', 'bioItalic', 'heading', 'headingText', 'align', 'photo', 'photoShape', 'box', 'ink', 'layout', 'bigTag',
+  'caps', 'frame', 'divider', 'lead', 'font', 'accent', 'rounded', 'tagFont'];
 
 // The look to use: the template, with every part the author changed on top.
 // Sizes come back in points for this book size.
@@ -109,7 +135,28 @@ function backCss(L, { ink, wrap, img, st, s }) {
 .back .bio h4{font-family:${st.title},serif;font-weight:normal;font-style:normal;font-size:${(L.bioPt + 2.5).toFixed(1)}pt;margin:0 0 0.08in;letter-spacing:.04em;text-align:${centred ? 'center' : 'left'}}
 .back .bio .ap{width:${photo}in;height:${photo}in;border-radius:${radius};border-color:${colour}${centred ? ';float:none;display:block;margin:0 auto 0.12in' : ''}}
 ${L.layout === 'two' ? `.back .bio{margin-top:0.26in;padding:0.18in 0.2in;border-left:0.06in solid ${colour};background:${L.box === 'light' ? 'rgba(0,0,0,.05)' : 'rgba(255,255,255,.08)'};border-radius:0.04in}` : ''}
-${L.box === 'none' ? '.back .box{padding-left:0;padding-right:0}' : ''}`;
+${L.box === 'none' ? '.back .box{padding-left:0;padding-right:0}' : ''}
+${extraCss(L, colour, st)}`;
+}
+
+// The newer parts of a look: letters, frames, lines, colour accent.
+function extraCss(L, colour, st) {
+  const acc = L.accent || colour;
+  const font = { clean: 'Noto', serif: 'Noto', book: '' }[L.font] || '';
+  const out = [];
+  if (font) out.push(`.back .blurb,.back .bio{font-family:${font},serif}`);
+  if (L.font === 'clean') out.push('.back .blurb p,.back .bio{line-height:1.42;letter-spacing:.005em}');
+  out.push(`.back .bio h4{color:${acc}${L.caps ? ';text-transform:uppercase;letter-spacing:.16em;font-size:' + (L.bioPt + 1).toFixed(1) + 'pt' : ''}${L.font === 'clean' && L.caps ? ';font-family:Bebas,sans-serif;font-size:' + (L.bioPt + 4).toFixed(1) + 'pt;letter-spacing:.08em' : ''}}`);
+  if (L.accent) out.push(`.back .tag{color:${acc}}.back .bio .ap{border-color:${acc}}`);
+  if (L.tagFont === 'tall') out.push('.back .tag{font-family:Bebas,sans-serif;text-transform:uppercase;letter-spacing:.03em;line-height:1}');
+  if (L.rounded) out.push('.back .box{border-radius:0.18in}');
+  if (L.frame === 'line') out.push(`.back .box{border:0.012in solid ${acc}}`);
+  if (L.frame === 'double') out.push(`.back .box{border:0.035in double ${acc};outline:0.01in solid ${acc};outline-offset:-0.09in}`);
+  if (L.frame === 'bar') out.push(`.back .box{border-top:0.07in solid ${acc}}`);
+  if (L.frame === 'corners') out.push(`.back .box{background-image:linear-gradient(${acc},${acc}),linear-gradient(${acc},${acc}),linear-gradient(${acc},${acc}),linear-gradient(${acc},${acc}),linear-gradient(${acc},${acc}),linear-gradient(${acc},${acc}),linear-gradient(${acc},${acc}),linear-gradient(${acc},${acc});background-repeat:no-repeat;background-size:0.45in 0.015in,0.015in 0.45in,0.45in 0.015in,0.015in 0.45in,0.45in 0.015in,0.015in 0.45in,0.45in 0.015in,0.015in 0.45in;background-position:0.08in 0.08in,0.08in 0.08in,calc(100% - 0.08in) 0.08in,calc(100% - 0.08in) 0.08in,0.08in calc(100% - 0.08in),0.08in calc(100% - 0.08in),calc(100% - 0.08in) calc(100% - 0.08in),calc(100% - 0.08in) calc(100% - 0.08in)}`);
+  if (L.divider) out.push(`.back .bio{border-top:0.012in solid ${acc};padding-top:0.16in}${L.align === 'center' ? '' : ''}`);
+  if (L.lead) out.push(`.back .blurb p:first-child{font-size:${(L.descPt + 2.5).toFixed(1)}pt;font-style:italic;line-height:1.25;text-align:left}`);
+  return out.join('\n');
 }
 
 // The words of a design card (see src/cover-design.js) as CSS.
