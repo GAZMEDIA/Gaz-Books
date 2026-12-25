@@ -12,9 +12,9 @@ let kit = null; // the author's own marketing kit, as GazBook read it
 const clean = (m) => String(m || '').replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 function showError(m) { $('error').textContent = clean(m); $('error').classList.toggle('hidden', !m); }
 function show(n) {
-  for (const i of [1, 2, 3, 4]) {
+  for (const i of [1, 2, 3, 4, 5]) {
     $(`s${i}`).classList.toggle('hidden', i !== n);
-    $(`dot${i}`).className = `dot${i === n ? ' on' : i < n ? ' done' : ''}`;
+    if ($(`dot${i}`)) $(`dot${i}`).className = `dot${i === Math.min(n, 4) ? ' on' : i < n ? ' done' : ''}`;
   }
   window.scrollTo(0, 0);
 }

@@ -307,4 +307,5 @@ module.exports = function quickMain({ getWin, loadSettings, saveSettings, need, 
     if (last) return shell.openPath(path.join(last.folder, 'Kobo Writing Life'));
     return null;
   });
+  return { getLast: () => last };
 };

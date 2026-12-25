@@ -249,7 +249,8 @@ const { renderCover, saveAsJpeg, previewCover } = require('./cover-main')({ getW
 ipcMain.handle('local-ai-ready', () => localAi.isDownloaded(modelDir()));
 
 const { makeKit } = require('./kit-main')({ renderCover, saveAsJpeg });
-require('./quick-main')({ getWin: () => win, loadSettings, saveSettings, need, renderCover, saveAsJpeg, previewCover });
+const quick = require('./quick-main')({ getWin: () => win, loadSettings, saveSettings, need, renderCover, saveAsJpeg, previewCover });
+require('./audiobook-main')({ getWin: () => win, getLast: quick.getLast, loadSettings, saveSettings });
 ipcMain.handle('open-studio', () => (signedIn() ? win.loadFile(path.join(__dirname, 'ui', 'index.html')) : showAccount()));
 ipcMain.handle('open-quick', () => (signedIn() ? win.loadFile(path.join(__dirname, 'ui', 'quick.html')) : showAccount()));
 app.on('before-quit', () => require('../src/fast-translate').stopWorker());

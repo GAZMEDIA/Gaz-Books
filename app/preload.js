@@ -54,4 +54,18 @@ contextBridge.exposeInMainWorld('gaz', {
     applyDesign: (card) => ipcRenderer.invoke('quick-apply-design', card),
     onProgress: (fn) => ipcRenderer.on('quick-progress', (_e, d) => fn(d)),
   },
+  // audiobooks (app/audiobook-main.js)
+  audio: {
+    info: () => ipcRenderer.invoke('ab-info'),
+    sample: (lang, how) => ipcRenderer.invoke('ab-sample', lang, how),
+    saveRecording: (samples, rate, label) => ipcRenderer.invoke('ab-save-recording', samples, rate, label),
+    addCopy: (o) => ipcRenderer.invoke('ab-add-copy', o),
+    removeCopy: (id) => ipcRenderer.invoke('ab-remove-copy', id),
+    askText: (name) => ipcRenderer.invoke('ab-ask-text', name),
+    start: (plan) => ipcRenderer.invoke('ab-start', plan),
+    stop: () => ipcRenderer.invoke('ab-stop'),
+    folder: () => ipcRenderer.invoke('ab-folder'),
+    pathOf: (file) => webUtils.getPathForFile(file),
+    onProgress: (fn) => ipcRenderer.on('ab-progress', (_e, d) => fn(d)),
+  },
 });

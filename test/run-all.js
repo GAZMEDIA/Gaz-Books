@@ -180,5 +180,24 @@ require('./mksample');
   assert.ok(!cv.coverHtml({ ...spec0, back: { template: 'minimal' } }).includes('<h4>'));
   assert.ok(cv.coverHtml({ ...spec0, back: { template: 'light' } }).includes('rgba(253,249,240,.93)'));
   console.log('back cover looks ok');
+
+  // audiobooks: text pieces, sound rules, spoken permission (no voice files needed)
+  const AB = require('../src/audiobook');
+  const chs = AB.text.readableChapters({ chapters: [{ title: 'Contents', blocks: [{ type: 'p', runs: [{ text: 'x' }] }] }, { title: 'One', blocks: [{ type: 'p', runs: [{ text: 'Hello there. See https://x.y now [1].' }] }, { type: 'break' }, { type: 'p', runs: [{ text: 'Bye.' }] }] }] });
+  assert.strictEqual(chs.length, 1); assert.strictEqual(chs[0].pieces[0].text, 'One'); assert.ok(!/http|\[1\]/.test(chs[0].pieces[1].text)); assert.strictEqual(chs[0].pieces[1].pause, 1.6);
+  const tone = new Float32Array(44100 * 2).map((_, i) => (i < 44100 ? Math.sin(i / 7) * 0.05 : 0));
+  const lv = AB.sound.level(AB.sound.join([{ samples: tone, pause: 0 }]));
+  assert.ok(Math.abs(AB.sound.db(AB.sound.rms(lv)) + 20) < 1 && AB.sound.db(AB.sound.peak(lv)) <= -3, 'audiobook loudness');
+  assert.ok(AB.sound.tighten(new Float32Array(44100 * 5).map((_, i) => (i > 44100 && i < 88200 ? Math.sin(i / 5) * 0.3 : 0))).length < 44100 * 1.6);
+  const who = { name: 'Inikori Jones Jnr', title: 'The Devil in the City of Light' };
+  assert.ok(AB.consent.check('my name is in a corey jones junior i agree that gas books may use my voice to read the devil in the city of light', who).ok);
+  assert.ok(!AB.consent.check('when the sunlight strikes raindrops in the air', who).ok);
+  assert.ok(AB.closeness('the cat sat on the mat', 'the cat sat on the mat') === 1 && AB.closeness('the cat sat on the mat', 'a dog ran far away in town today now') < 0.3);
+  assert.ok(AB.voices.voicesFor('fr').length === 1 && AB.voices.voicesFor('yo').length === 0 && AB.voices.voicesFor('en').length === 7);
+  const id3 = require('fs').readFileSync; // MP3 out: 192 kbps, 44.1 kHz, ID3 tag
+  const mp3 = path.join(require('os').tmpdir(), 'gb-ab-test.mp3');
+  AB.sound.writeMp3(mp3, lv, { title: 'One', artist: 'A', album: 'B', track: '1' });
+  const head = id3(mp3); assert.strictEqual(head.toString('latin1', 0, 3), 'ID3');
+  console.log('audiobook parts ok');
   console.log('All good.');
 })().catch((e) => { console.error(e); process.exit(1); });

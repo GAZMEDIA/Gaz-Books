@@ -254,10 +254,72 @@
     <button class="primary" id="koboSite">Open Kobo Writing Life</button>
     <button class="ghost" id="koboFolder">Open the Kobo folder</button>
   </section>
+  <section class="card gplay">
+    <h2>Make an audiobook 🎧</h2>
+    <p class="hint">Gaz Books can read your book aloud with a free voice on this computer, a copied voice (with the person's permission), or your own recordings. You get one sound file per chapter, ready for Google Play Books and Kobo.</p>
+    <button class="primary" id="abOpen">Make an audiobook</button>
+  </section>
   <button class="link" id="back4">← Change the cover or back cover</button>
   <button class="link" id="again">Make another book</button>
 </main>
 
+<main id="s5" class="screen hidden">
+  <h1>Make an audiobook</h1>
+  <p class="hint" id="abSum"></p>
+
+  <section class="card">
+    <h2>1. Choose a voice for each language</h2>
+    <p class="hint">Press ▶ to hear a few lines of your book in that voice.</p>
+    <div id="abLangs" class="ab-langs"></div>
+    <label class="ab-speed">Reading speed <output id="abSpeedOut">normal</output>
+      <input type="range" id="abSpeed" min="0.8" max="1.2" step="0.05" value="1"></label>
+  </section>
+
+  <section class="card">
+    <h2>2. Copy a voice <span class="opt">(optional, English)</span></h2>
+    <p class="hint">Gaz Books can learn a person's voice from a short recording and read the book in that voice. <b>Only with their permission:</b> the recording must start with them saying the permission sentence below. Gaz Books listens for it and keeps the recording as proof.</p>
+    <div class="grid2">
+      <label>Whose voice is it?<input id="cpName" placeholder="Their full name"></label>
+      <label>Woman or man?<select id="cpGender"><option value="f">Woman</option><option value="m">Man</option></select></label>
+    </div>
+    <div class="ab-say">
+      <b>They say first:</b> <span id="cpSentence"></span><br>
+      <b>Then they read:</b> <span id="cpPassage"></span>
+    </div>
+    <div class="ab-row">
+      <button class="primary" id="cpRec">🎙 Record now</button>
+      <button class="ghost" id="cpFile">📁 Use a voice note or recording</button>
+      <button class="ghost" id="cpAsk">✉ Copy a message to send them</button>
+      <input type="file" id="cpFileIn" accept="audio/*,.opus,.ogg,.m4a,.mp3,.wav,.aac" class="hidden">
+    </div>
+    <p class="hint" id="cpRecInfo"></p>
+    <label class="tick"><input type="checkbox" id="cpAgree"> The person in this recording agreed that Gaz Books may use their voice for this book.</label>
+    <button class="primary" id="cpAdd" disabled>Check the permission and copy the voice</button>
+    <p class="hint" id="cpStatus"></p>
+    <ul class="ab-copies" id="cpList"></ul>
+  </section>
+
+  <section class="card">
+    <h2>3. Your own recordings <span class="opt">(optional)</span></h2>
+    <p class="hint">For any chapter you can use your own recording in place of the computer voice. Gaz Books cleans it up (hiss, hum, long silences) and makes it the same loudness as the rest. Recordings are for the book's first language.</p>
+    <details class="more"><summary>Show the chapters</summary><ol class="ab-chapters" id="abChapters"></ol></details>
+  </section>
+
+  <section class="card">
+    <h2>4. Make it</h2>
+    <p class="hint" id="abTime"></p>
+    <div class="ab-row">
+      <button class="primary huge" id="abStart">Start making the audiobook</button>
+      <button class="ghost hidden" id="abStop">Stop (carry on later)</button>
+    </div>
+    <div class="working hidden" id="abWorking"><div class="bar"><div id="abBar"></div></div><p class="status" id="abStatus"></p></div>
+    <div class="success hidden" id="abDone"></div>
+    <button class="ghost hidden" id="abFolder">Open the audiobook folder</button>
+  </section>
+  <button class="link" id="back5">← Back to my books</button>
+</main>
+
 <script src="quick.js"></script>
+<script src="audiobook.js"></script>
 </body>
 </html>
