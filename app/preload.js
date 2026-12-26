@@ -45,6 +45,8 @@ contextBridge.exposeInMainWorld('gaz', {
     previewBack: (style, words) => ipcRenderer.invoke('quick-preview-back', style, words),
     backTemplates: () => ipcRenderer.invoke('quick-back-templates'),
     coverFonts: () => ipcRenderer.invoke('quick-cover-fonts'),
+    addFont: () => ipcRenderer.invoke('quick-add-font'),
+    dropFont: (files) => ipcRenderer.invoke('quick-drop-font', [...files].map((f) => webUtils.getPathForFile(f))),
     frontState: () => ipcRenderer.invoke('quick-front-state'),
     previewFront: (front, back) => ipcRenderer.invoke('quick-preview-front', front, back),
     applyFront: (front) => ipcRenderer.invoke('quick-apply-front', front),

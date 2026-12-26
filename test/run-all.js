@@ -186,6 +186,13 @@ require('./mksample');
   assert.ok(fd.title.font === 'Cinzel' && fd.author.font === 'Abril Fatface' && fd.spine.font === 'Lora');
   const fh = cv.coverHtml({ ...fs0, front: { title: { font: 'Cinzel', scale: 1.4, nudge: 0.5 }, spine: { font: 'Lora', scale: 0.8 } }, back: { bodyFont: 'Lora', moveDown: 1, width: 80 } });
   assert.ok(fh.includes('font-family:"Cinzel"') && fh.includes('top:0.5in') && /cinzel-latin-\d+-normal\.woff2/.test(fh) && fh.includes('margin-top:1in') && fh.includes('* 0.8)'));
+  // the author's own font (e.g. from FontSpace) joins every font list and goes into the cover
+  const cdz = require('../src/cover-design'); const myf = path.join(require('os').tmpdir(), `gb-myfonts-${process.pid}`);
+  cdz.setUserFontDir(myf);
+  assert.deepStrictEqual(cdz.addUserFont(path.join(__dirname, '..', 'fonts', 'CrimsonText-Bold.ttf')), { family: 'Crimson Text', weight: 700, style: 'normal' });
+  assert.ok(cdz.fonts().families['Crimson Text'].own && cv.coverHtml({ ...fs0, front: { title: { font: 'Crimson Text', weight: 700 } } }).includes('format("truetype")'));
+  assert.throws(() => cdz.addUserFont(__filename), /\.ttf/);
+  cdz.setUserFontDir(null); require('fs').rmSync(myf, { recursive: true, force: true });
   console.log('back cover looks ok');
 
   // audiobooks: text pieces, sound rules, spoken permission (no voice files needed)

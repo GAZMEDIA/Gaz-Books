@@ -454,12 +454,23 @@ async function loadFront() {
   drawFront();
   if (result && result.wrap) { $('frontImg').src = result.wrap; $('frontImg').classList.remove('hidden'); }
 }
-q.coverFonts().then((f) => {
+function fontsLoaded(f) {
   fonts = f;
   const opts = Object.entries(f).map(([n, v]) => `<option value="${n}" style="font-family:'${n}'">${n} (${v.kind})</option>`).join('');
   $('fFont').innerHTML = opts;
+  const keep = $('lBodyFont').value;
   $('lBodyFont').innerHTML = `<option value="">The design's own</option>${opts}`;
-});
+  $('lBodyFont').value = keep;
+  if (frontBase) drawFront();
+}
+q.coverFonts().then(fontsLoaded);
+async function fontsAdded(added) {
+  if (!added || !added.length) return;
+  fontsLoaded(await q.coverFonts());
+  $('fontMsg').textContent = `Added: ${[...new Set(added.map((a) => a.family))].join(', ')}. It is now in every font list.`;
+  fSet('font', added[0].family);
+}
+dropZone($('fontDrop'), async (file) => fontsAdded(await run(() => q.dropFont([file]))), async () => fontsAdded(await run(() => q.addFont())));
 $('lInkAuto').onclick = () => change('ink', '');
 $('lReset').onclick = () => { look = { template: look.template }; drawLook(); previewLook(); };
 $('lApply').onclick = async () => {

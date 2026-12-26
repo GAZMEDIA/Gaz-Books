@@ -290,6 +290,13 @@ module.exports = function quickMain({ getWin, loadSettings, saveSettings, need, 
   // the front cover's words and the spine
   const sourceEd = () => last && (last.editions.find((x) => x.code === last.source) || last.editions[0]);
   ipcMain.handle('quick-cover-fonts', () => coverDesign.fonts().families);
+  // a font the author downloaded (for example from FontSpace, with a commercial-use licence)
+  const addFonts = (files) => files.map((f) => coverDesign.addUserFont(f));
+  ipcMain.handle('quick-add-font', async () => {
+    const r = await dialog.showOpenDialog(getWin(), { title: 'Choose a font file', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Fonts', extensions: ['ttf', 'otf', 'woff', 'woff2'] }] });
+    return r.canceled ? null : addFonts(r.filePaths);
+  });
+  ipcMain.handle('quick-drop-font', (_e, files) => addFonts(files));
   ipcMain.handle('quick-front-state', () => {
     const e = sourceEd(); if (!e) return null;
     const st = COVER_STYLES[e.coverSpec.style] || COVER_STYLES.classic;

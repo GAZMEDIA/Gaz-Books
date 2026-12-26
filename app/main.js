@@ -255,6 +255,7 @@ ipcMain.handle('open-studio', () => (signedIn() ? win.loadFile(path.join(__dirna
 ipcMain.handle('open-quick', () => (signedIn() ? win.loadFile(path.join(__dirname, 'ui', 'quick.html')) : showAccount()));
 app.on('before-quit', () => require('../src/fast-translate').stopWorker());
 require('../src/ai').setAiCache(path.join(app.getPath('userData'), 'ai-cache'));
+require('../src/cover-design').setUserFontDir(path.join(app.getPath('userData'), 'my-fonts'));
 
 ipcMain.handle('open-path', (_e, p) => shell.openPath(p));
 ipcMain.handle('show-in-folder', (_e, p) => shell.showItemInFolder(p));
