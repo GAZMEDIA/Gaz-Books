@@ -144,9 +144,9 @@ function describe(d) {
 }
 
 // @font-face rules for the fonts a design uses.
-function fontFaceCss(design, toUrl) {
-  if (!design) return '';
-  const used = new Set([design.title, design.subtitle, design.author].filter(Boolean).map((e) => e.font));
+function fontFaceCss(design, toUrl, extra = []) {
+  if (!design && !extra.length) return '';
+  const used = new Set([...(design ? [design.title, design.subtitle, design.author, design.spine] : []).filter(Boolean).map((e) => e.font), ...extra]);
   return fonts().faces.filter((f) => used.has(f.family)).map((f) => `@font-face{font-family:"${f.family}";font-style:${f.style};font-weight:${f.weight};src:url("${toUrl(path.join(FONT_DIR, f.file))}") format("woff2");unicode-range:${f.range}}`).join('\n');
 }
 

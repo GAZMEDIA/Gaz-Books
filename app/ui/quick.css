@@ -126,3 +126,7 @@ h3 { font-size: 17px; margin: 0 0 8px; }
 .ab-chapters button { padding: 6px 10px; font-size: 14px; }
 .recording { background: var(--err) !important; border-color: var(--err) !important; color: #fff !important; }
 @media (max-width: 640px) { .ab-lang { grid-template-columns: 26px 1fr; } }
+
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 14px; }
+.tab { border-radius: 999px; padding: 6px 14px; font-size: 14px; }
+.tab.on { background: var(--ink); color: #fff; border-color: var(--ink); }

@@ -179,6 +179,13 @@ require('./mksample');
   assert.ok(h1.includes('<h4>Über die Autorin</h4>') && /\.back \.bio\{font-size:12pt;font-style:normal;font-weight:700/.test(h1));
   assert.ok(!cv.coverHtml({ ...spec0, back: { template: 'minimal' } }).includes('<h4>'));
   assert.ok(cv.coverHtml({ ...spec0, back: { template: 'light' } }).includes('rgba(253,249,240,.93)'));
+  // the front editor: the author's changes on GazBook's own front, or on a Gemini design
+  const fs0 = { size: cv.coverSize({ trim: '6x9', pages: 300 }), title: 'T', author: 'A', style: 'classic', ink: '#fff' };
+  assert.strictEqual(cv.frontDesign(fs0, { title: 'Abril' }), null);
+  const fd = cv.frontDesign({ ...fs0, front: { title: { font: 'Cinzel', scale: 1.4, nudge: 0.5 }, spine: { font: 'Lora', scale: 0.8 } } }, { title: 'Abril', titleCase: 'none' });
+  assert.ok(fd.title.font === 'Cinzel' && fd.author.font === 'Abril Fatface' && fd.spine.font === 'Lora');
+  const fh = cv.coverHtml({ ...fs0, front: { title: { font: 'Cinzel', scale: 1.4, nudge: 0.5 }, spine: { font: 'Lora', scale: 0.8 } }, back: { bodyFont: 'Lora', moveDown: 1, width: 80 } });
+  assert.ok(fh.includes('font-family:"Cinzel"') && fh.includes('top:0.5in') && /cinzel-latin-\d+-normal\.woff2/.test(fh) && fh.includes('margin-top:1in') && fh.includes('* 0.8)'));
   console.log('back cover looks ok');
 
   // audiobooks: text pieces, sound rules, spoken permission (no voice files needed)

@@ -186,6 +186,38 @@
     <span class="hint" id="bStatus"></span>
   </section>
 
+  <section class="card" id="frontCard">
+    <h2>How the front cover and spine words look <span class="opt">(font, size, colour, place)</span></h2>
+    <div class="tabs" id="fTabs" role="tablist">
+      <button class="tab on" data-k="title">Title</button><button class="tab" data-k="subtitle">Subtitle</button><button class="tab" data-k="author">Author's name</button><button class="tab" data-k="spine">Spine</button>
+    </div>
+    <div class="look">
+      <div class="look-ctrls">
+        <div class="grid2">
+          <label>Font<select id="fFont" class="fontsel"></select></label>
+          <label>Thickness<select id="fWeight"></select></label>
+          <label>Size <output id="fSizeOut"></output><input type="range" id="fSize" min="40" max="180" step="5"></label>
+          <label>Colour<span class="colour"><input type="color" id="fColour"></span></label>
+          <label class="fpos">Place on the cover<select id="fPos"><option value="top">Top</option><option value="middle">Middle</option><option value="bottom">Bottom</option></select></label>
+          <label class="fpos">Move up or down <output id="fNudgeOut"></output><input type="range" id="fNudge" min="-1.5" max="1.5" step="0.05"></label>
+          <label class="fpos">Line up<select id="fAlign"><option value="center">Centre</option><option value="left">Left</option><option value="right">Right</option></select></label>
+          <label>Letters<select id="fCase"><option value="normal">As typed</option><option value="upper">ALL CAPITALS</option><option value="title">Title Case</option><option value="lower">lower case</option></select></label>
+          <label>Letter spacing<select id="fSpacing"><option value="tight">Tight</option><option value="normal">Normal</option><option value="wide">Wide</option></select></label>
+          <label class="fpos">Effect<select id="fEffect"><option value="shadow">Soft shadow</option><option value="glow">Glow</option><option value="outline">Outline</option><option value="none">None</option></select></label>
+        </div>
+        <label class="tick"><input type="checkbox" id="fItalic"> Italic</label>
+        <label class="tick"><input type="checkbox" id="fShade"> Darken the top and bottom of the picture (easier to read)</label>
+        <button class="link" id="fReset">Undo my front changes</button>
+      </div>
+      <div class="look-prev">
+        <img id="frontImg" class="hidden" alt="Your cover with these front words">
+        <p class="hint">The cover here changes as you choose.</p>
+        <button class="primary" id="fApply">Use these words on every language</button>
+        <span class="hint" id="fStatus"></span>
+      </div>
+    </div>
+  </section>
+
   <section class="card" id="lookCard">
     <h2>How your back cover looks <span class="opt">(pick a ready-made design, then change anything)</span></h2>
     <div class="tpls" id="tpls" role="radiogroup" aria-label="Ready-made back covers"></div>
@@ -218,6 +250,16 @@
           <label>Text colour <span class="opt">(empty = automatic)</span>
             <span class="colour"><input type="color" id="lInk" value="#ffffff"><button class="link" id="lInkAuto">Automatic</button></span></label>
         </div>
+        <details class="more" open><summary>Move and fine-tune</summary>
+          <div class="grid2">
+            <label>Font for the words<select id="lBodyFont" class="fontsel"><option value="">The design's own</option></select></label>
+            <label>Line spacing <output id="lLineOut"></output><input type="range" id="lLine" min="1.1" max="2" step="0.05"></label>
+            <label>Top line size <output id="lTagOut"></output><input type="range" id="lTag" min="10" max="36" step="1"></label>
+            <label>Move the words down <output id="lDownOut"></output><input type="range" id="lDown" min="0" max="4" step="0.1"></label>
+            <label>Text box width <output id="lWidthOut"></output><input type="range" id="lWidth" min="55" max="100" step="5"></label>
+            <label>Space before "About the author" <output id="lGapOut"></output><input type="range" id="lGap" min="0" max="1.5" step="0.05"></label>
+          </div>
+        </details>
         <button class="link" id="lReset">Back to the design's own settings</button>
       </div>
       <div class="look-prev">

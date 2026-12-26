@@ -8,7 +8,8 @@ const { readBook, safeName } = require('../src/engine');
 const { makeEverything, drawCovers, backCover, updateBack, finish, blanks, shortBio: shortBioOf } = require('../src/quick');
 const { writeGooglePlay, isbnOk, PARTNER_CENTER } = require('../src/googleplay');
 const { KWL } = require('../src/kobo');
-const { BACK_TEMPLATES } = require('../src/cover');
+const { BACK_TEMPLATES, frontDesign, defaultDesign } = require('../src/cover');
+const COVER_STYLES = { classic: { title: 'Abril', titleCase: 'none', spacing: '0' }, modern: { title: 'Bebas', titleCase: 'uppercase', spacing: '0.03em' }, elegant: { title: 'Crimson', titleCase: 'uppercase', spacing: '0.12em' } };
 const coverDesign = require('../src/cover-design');
 const marketingKit = require('../src/marketing-kit');
 const { KDP_LANGUAGES } = require('../src/kdp-languages');
@@ -285,6 +286,30 @@ module.exports = function quickMain({ getWin, loadSettings, saveSettings, need, 
     if (words.bio !== undefined) w.bio = shortBioOf(words.bio);
     if (words.photo !== undefined) w.authorPhoto = words.photo || '';
     return previewCover({ ...e.coverSpec, ...w, back: style || {}, bioHeading: (style && style.headingText) || 'About the author' }).catch(() => '');
+  });
+  // the front cover's words and the spine
+  const sourceEd = () => last && (last.editions.find((x) => x.code === last.source) || last.editions[0]);
+  ipcMain.handle('quick-cover-fonts', () => coverDesign.fonts().families);
+  ipcMain.handle('quick-front-state', () => {
+    const e = sourceEd(); if (!e) return null;
+    const st = COVER_STYLES[e.coverSpec.style] || COVER_STYLES.classic;
+    return { design: frontDesign({ ...e.coverSpec, front: {} }, st) || defaultDesign(e.coverSpec, st), front: e.coverSpec.front || {} };
+  });
+  ipcMain.handle('quick-preview-front', async (_e, front, back) => {
+    const e = sourceEd(); if (!e || !previewCover) return '';
+    return previewCover({ ...e.coverSpec, front: front || {}, ...(back ? { back } : {}) }).catch(() => '');
+  });
+  ipcMain.handle('quick-apply-front', async (_e, front) => {
+    if (!last) throw new Error('Make your books first.');
+    let n = 0;
+    for (const ed of last.editions) {
+      if (ed.coverSpec.frontReady && ed.coverSpec.image) continue; // a finished front cover keeps its own words
+      send({ step: `Drawing the ${ed.name} covers`, p: n++ / last.editions.length });
+      await drawCovers(ed, renderCover, { front: front || {} });
+    }
+    last.finished = false;
+    send({ step: 'Covers ready', p: 1 });
+    return withWrap(summary(last));
   });
   ipcMain.handle('quick-back-templates', () => Object.entries(BACK_TEMPLATES).map(([id, t]) => ({ id, ...t })));
   // the last stage: Google Play folder and the zip
