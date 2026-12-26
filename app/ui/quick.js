@@ -12,9 +12,9 @@ let kit = null; // the author's own marketing kit, as GazBook read it
 const clean = (m) => String(m || '').replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 function showError(m) { $('error').textContent = clean(m); $('error').classList.toggle('hidden', !m); }
 function show(n) {
-  for (const i of [1, 2, 3, 4]) {
+  for (const i of [1, 2, 3, 4, 5]) {
     $(`s${i}`).classList.toggle('hidden', i !== n);
-    $(`dot${i}`).className = `dot${i === n ? ' on' : i < n ? ' done' : ''}`;
+    if ($(`dot${i}`)) $(`dot${i}`).className = `dot${i === Math.min(n, 4) ? ' on' : i < n ? ' done' : ''}`;
   }
   window.scrollTo(0, 0);
 }
@@ -67,18 +67,29 @@ function gotKit(k) {
   $('kitDrop').classList.toggle('hidden', !!kit);
   $('aboutBookBox').classList.toggle('hidden', !!(kit && kit.description));
   if (!kit) return;
-  $('kitHas').textContent = `✓ GazBook will use, exactly as you wrote them: ${kit.has.join(', ')}.`;
-  $('kitMissing').textContent = kit.missing.length ? `GazBook will make the rest for you: ${kit.missing.join(', ')}.` : 'Your kit is complete. GazBook will not change any of it.';
+  $('kitHas').textContent = kit.has.length ? `✓ GazBook will use, exactly as you wrote them: ${kit.has.join(', ')}.`
+    : '✓ Your kit is in. GazBook will give your file(s) back exactly as they are, and translated the same way for other languages.';
+  $('kitMissing').textContent = !kit.has.length ? 'GazBook did not find headings such as "Description", "Keywords" or "Categories" in it, so it will also make its own listing for Amazon.'
+    : kit.missing.length ? `GazBook will make the rest for you: ${kit.missing.join(', ')}.` : 'Your kit is complete. GazBook will not change any of it.';
   $('kitFiles').textContent = `From: ${kit.files.join(', ')}`;
   // fill empty boxes from the kit (the author can still change them)
   if (kit.title && (!$('title').value.trim() || (book && $('title').value === (book.title || '')))) { $('title').value = kit.title; $('title').oninput(); }
   if (kit.subtitle && !$('subtitle').value.trim()) { $('subtitle').value = kit.subtitle; $('subtitle').oninput(); }
   if (kit.bio && !$('aboutAuthor').value.trim()) $('aboutAuthor').value = kit.bio;
 }
-dropZone($('kitDrop'), () => {}, () => run(() => q.pickKit()).then((k) => k && gotKit(k)));
-$('kitDrop').ondrop = (e) => { e.preventDefault(); $('kitDrop').classList.remove('over'); if (e.dataTransfer.files.length) run(() => q.dropKit(e.dataTransfer.files)).then((k) => k && gotKit(k)); };
-$('kitAdd').onclick = () => run(() => q.pickKit()).then((k) => k && gotKit(k));
-$('kitClear').onclick = () => run(() => q.clearKit()).then(() => gotKit(null));
+// a problem with the kit is shown right in the kit box, where the author is looking
+async function runKit(fn) {
+  showError(''); $('kitError').classList.add('hidden');
+  try { const k = await fn(); if (k) gotKit(k); return k; } catch (e) {
+    $('kitError').textContent = clean(e.message); $('kitError').classList.remove('hidden');
+    $('kitError').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    return null;
+  }
+}
+dropZone($('kitDrop'), () => {}, () => runKit(() => q.pickKit()));
+$('kitDrop').ondrop = (e) => { e.preventDefault(); $('kitDrop').classList.remove('over'); if (e.dataTransfer.files.length) runKit(() => q.dropKit(e.dataTransfer.files)); };
+$('kitAdd').onclick = () => runKit(() => q.pickKit());
+$('kitClear').onclick = () => runKit(() => q.clearKit()).then(() => gotKit(null));
 $('title').oninput = () => { $('fTitle').textContent = $('title').value; };
 $('author').oninput = () => { $('fBy').textContent = $('author').value ? `, by ${$('author').value}` : ''; };
 $('subtitle').oninput = () => { $('fSub').textContent = $('subtitle').value ? `Subtitle: ${$('subtitle').value}` : ''; };
@@ -238,7 +249,7 @@ let backPhoto = null;
 let dirty = false;
 function showWrap(r) {
   $('wrapImg').classList.toggle('hidden', !r.wrap);
-  if (r.wrap) $('wrapImg').src = r.wrap;
+  if (r.wrap) { $('wrapImg').src = r.wrap; $('lookImg').src = r.wrap; $('lookImg').classList.remove('hidden'); }
 }
 function showBack(b) {
   if (!b) return;
@@ -248,6 +259,8 @@ function showBack(b) {
   $('suggest').classList.toggle('hidden', !suggestion);
   backPhoto = b.photo ? { photo: b.photo, photoGrey: (photo && photo.photoGrey) || b.photo, file: photo && photo.file } : null;
   setBackPhoto();
+  setLook(b.style || {});
+  loadFront();
   dirty = false;
 }
 let suggestion = '';
@@ -269,6 +282,7 @@ async function applyBack() {
     title: $('bTitle').value.trim(), subtitle: $('bSub').value.trim(), author: $('bAuthor').value.trim(),
     tagline: $('bTag').value.trim(), desc: $('bDesc').value.trim(), bio: $('bBio').value.trim(),
     photo: backPhoto && backPhoto.photo, photoGrey: backPhoto && backPhoto.photoGrey, photoFile: backPhoto && backPhoto.file,
+    style: lookStyle(),
   }));
   $('bUpdate').disabled = false; $('finishBtn').disabled = false; $('bStatus').textContent = '';
   if (!r) return false;
@@ -280,6 +294,208 @@ async function applyBack() {
   return true;
 }
 $('bUpdate').onclick = applyBack;
+
+// ---------------------------------------------------------------- the back cover's look
+// A ready-made design (template) plus the author's own changes. Every change is
+// shown at once on the original's cover; "Use this look" puts it on every language.
+let templates = [];
+let look = { template: 'classic' };
+const LOOK_IDS = { descPt: 'lDesc', bioPt: 'lBio' };
+function usual(id) { const t = templates.find((x) => x.id === look.template) || templates[0] || {}; return t[id]; }
+function baseSize() { return (result && result.trimW && result.trimW < 5.6) ? 10.5 : 11.5; }
+function shown(k) { // the value the panel shows: the author's change, or the design's own
+  if (look[k] !== undefined && look[k] !== '') return look[k];
+  const u = usual(k);
+  if (k === 'descPt') return baseSize() + (Number(u) || 0);
+  if (k === 'bioPt') return baseSize() - 0.5 + (Number(u) || 0);
+  return u;
+}
+function setLook(style) {
+  look = { template: 'classic', ...style };
+  drawLook();
+}
+function drawLook() {
+  for (const b of document.querySelectorAll('.tpl')) b.classList.toggle('on', b.dataset.id === look.template);
+  $('lDesc').value = shown('descPt'); $('lDescOut').textContent = `${shown('descPt')} pt`;
+  $('lBio').value = shown('bioPt'); $('lBioOut').textContent = `${shown('bioPt')} pt`;
+  $('lBold').checked = !!shown('bioBold'); $('lItalic').checked = !!shown('bioItalic');
+  $('lHeading').checked = !!shown('heading'); $('lTwo').checked = shown('layout') === 'two';
+  $('lHeadText').value = look.headingText || ''; $('lHeadText').disabled = !$('lHeading').checked;
+  $('lAlign').value = shown('align') || 'justify'; $('lPhoto').value = shown('photo') || 'm';
+  $('lShape').value = shown('photoShape') || 'round'; $('lBox').value = shown('box') || 'auto';
+  $('lCaps').checked = !!shown('caps'); $('lDivider').checked = !!shown('divider');
+  $('lLead').checked = !!shown('lead'); $('lRounded').checked = !!shown('rounded');
+  $('lFont').value = shown('font') || 'book'; $('lFrame').value = shown('frame') || 'none';
+  if (shown('accent')) $('lAccent').value = shown('accent');
+  $('lAccentAuto').classList.toggle('hidden', !look.accent);
+  const num = (k, d) => (Number(shown(k)) ? Number(shown(k)) : d);
+  $('lBodyFont').value = shown('bodyFont') || '';
+  $('lLine').value = num('lineGap', 1.38); $('lLineOut').textContent = Number($('lLine').value).toFixed(2);
+  const tagUsual = Math.round(Math.min(0.26, ((result && result.trimW) || 6) * 0.045) * 72);
+  $('lTag').value = num('tagPt', tagUsual); $('lTagOut').textContent = `${$('lTag').value} pt`;
+  $('lDown').value = num('moveDown', 0); $('lDownOut').textContent = `${Number($('lDown').value).toFixed(1)} in`;
+  $('lWidth').value = num('width', 100); $('lWidthOut').textContent = `${$('lWidth').value}%`;
+  $('lGap').value = num('bioGap', 0.18); $('lGapOut').textContent = `${Number($('lGap').value).toFixed(2)} in`;
+  if (look.ink) $('lInk').value = look.ink;
+  $('lInkAuto').classList.toggle('hidden', !look.ink);
+}
+function lookStyle() { return { ...look }; }
+let previewTimer = null;
+function previewLook() {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(async () => {
+    $('lStatus').textContent = 'Drawing…';
+    const img = await window.gaz.quick.previewBack(lookStyle(), { tagline: $('bTag').value.trim(), desc: $('bDesc').value.trim(), bio: $('bBio').value.trim(), photo: backPhoto && backPhoto.photo }).catch(() => '');
+    $('lStatus').textContent = '';
+    if (img) { $('lookImg').src = img; $('lookImg').classList.remove('hidden'); }
+  }, 350);
+}
+function change(k, v) { look[k] = v; drawLook(); previewLook(); }
+$('lDesc').oninput = () => change('descPt', Number($('lDesc').value));
+$('lBio').oninput = () => change('bioPt', Number($('lBio').value));
+$('lBold').onchange = () => change('bioBold', $('lBold').checked);
+$('lItalic').onchange = () => change('bioItalic', $('lItalic').checked);
+$('lHeading').onchange = () => change('heading', $('lHeading').checked);
+$('lTwo').onchange = () => change('layout', $('lTwo').checked ? 'two' : 'one');
+$('lHeadText').oninput = () => change('headingText', $('lHeadText').value);
+$('lAlign').onchange = () => change('align', $('lAlign').value);
+$('lPhoto').onchange = () => change('photo', $('lPhoto').value);
+$('lShape').onchange = () => change('photoShape', $('lShape').value);
+$('lBox').onchange = () => change('box', $('lBox').value);
+$('lInk').oninput = () => change('ink', $('lInk').value);
+$('lCaps').onchange = () => change('caps', $('lCaps').checked);
+$('lDivider').onchange = () => change('divider', $('lDivider').checked);
+$('lLead').onchange = () => change('lead', $('lLead').checked);
+$('lRounded').onchange = () => change('rounded', $('lRounded').checked);
+$('lFont').onchange = () => change('font', $('lFont').value);
+$('lFrame').onchange = () => change('frame', $('lFrame').value);
+$('lAccent').oninput = () => change('accent', $('lAccent').value);
+$('lAccentAuto').onclick = () => change('accent', '');
+$('lBodyFont').onchange = () => change('bodyFont', $('lBodyFont').value);
+$('lLine').oninput = () => change('lineGap', Number($('lLine').value));
+$('lTag').oninput = () => change('tagPt', Number($('lTag').value));
+$('lDown').oninput = () => change('moveDown', Number($('lDown').value));
+$('lWidth').oninput = () => change('width', Number($('lWidth').value));
+$('lGap').oninput = () => change('bioGap', Number($('lGap').value));
+
+// ---------------------------------------------------------------- the front cover's words (and the spine)
+// Every change shows at once on the original's cover; "Use these words" redraws every language.
+let fonts = {};
+let front = {}; // only what the author changed: { title: { font, scale, … }, …, shade }
+let frontBase = null; // the design as it is now (Gemini's card or GazBook's own)
+let fPart = 'title';
+const SIZE_OF = { small: 70, medium: 100, large: 130, huge: 160 };
+function fShown(k) {
+  const mine = front[fPart] || {};
+  const base = (frontBase && (frontBase[fPart] || (fPart === 'spine' && { ...frontBase.title, colour: (frontBase.back && frontBase.back.accent) || frontBase.title.colour }))) || {};
+  return mine[k] !== undefined ? mine[k] : base[k];
+}
+function weightsOf(font) { return [...new Set(((fonts[font] || {}).weights || ['400']).filter((w) => !/i$/.test(w)).map(Number))]; }
+function drawFront() {
+  for (const b of document.querySelectorAll('#fTabs .tab')) b.classList.toggle('on', b.dataset.k === fPart);
+  for (const el of document.querySelectorAll('.fpos')) el.classList.toggle('hidden', fPart === 'spine' || (fPart === 'subtitle' && !$('bSub').value.trim()));
+  const font = fShown('font') || 'Playfair Display';
+  $('fFont').value = font;
+  $('fWeight').innerHTML = weightsOf(font).map((w) => `<option value="${w}">${{ 100: 'Thin', 300: 'Light', 400: 'Regular', 500: 'Medium', 600: 'Semi-bold', 700: 'Bold', 800: 'Extra bold', 900: 'Black' }[w] || w}</option>`).join('');
+  $('fWeight').value = String(fShown('weight') || weightsOf(font)[0]);
+  const sc = front[fPart] && front[fPart].scale ? Math.round(front[fPart].scale * 100) : 100;
+  $('fSize').value = sc; $('fSizeOut').textContent = `${sc}%`;
+  $('fColour').value = fShown('colour') || '#ffffff';
+  $('fPos').value = fShown('position') || (fPart === 'author' ? 'bottom' : 'top');
+  $('fNudge').value = fShown('nudge') || 0; $('fNudgeOut').textContent = `${Number($('fNudge').value).toFixed(2)} in`;
+  $('fAlign').value = fShown('align') || 'center';
+  $('fCase').value = fShown('case') || 'normal';
+  $('fSpacing').value = fShown('spacing') || 'normal';
+  $('fEffect').value = fShown('effect') || 'shadow';
+  $('fItalic').checked = fShown('style') === 'italic';
+  $('fItalic').disabled = !((fonts[font] || {}).weights || []).some((w) => /i$/.test(w));
+  $('fShade').checked = front.shade !== undefined ? !!front.shade : !!(frontBase && frontBase.shade);
+}
+let frontTimer = null;
+function previewFront() {
+  clearTimeout(frontTimer);
+  frontTimer = setTimeout(async () => {
+    $('fStatus').textContent = 'Drawing…';
+    const img = await q.previewFront(front, lookStyle()).catch(() => '');
+    $('fStatus').textContent = '';
+    if (img) { $('frontImg').src = img; $('frontImg').classList.remove('hidden'); }
+  }, 350);
+}
+function fSet(k, v) {
+  front[fPart] = { ...(front[fPart] || {}), [k]: v };
+  if (k === 'font') { const ws = weightsOf(v); const w = Number(fShown('weight')); if (!ws.includes(w)) front[fPart].weight = ws.sort((a, b) => Math.abs(a - w) - Math.abs(b - w) || b - a)[0]; }
+  drawFront(); previewFront();
+}
+for (const b of document.querySelectorAll('#fTabs .tab')) b.onclick = () => { fPart = b.dataset.k; drawFront(); };
+$('fFont').onchange = () => fSet('font', $('fFont').value);
+$('fWeight').onchange = () => fSet('weight', Number($('fWeight').value));
+$('fSize').oninput = () => fSet('scale', Number($('fSize').value) / 100);
+$('fColour').oninput = () => fSet('colour', $('fColour').value);
+$('fPos').onchange = () => fSet('position', $('fPos').value);
+$('fNudge').oninput = () => fSet('nudge', Number($('fNudge').value));
+$('fAlign').onchange = () => fSet('align', $('fAlign').value);
+$('fCase').onchange = () => fSet('case', $('fCase').value);
+$('fSpacing').onchange = () => fSet('spacing', $('fSpacing').value);
+$('fEffect').onchange = () => fSet('effect', $('fEffect').value);
+$('fItalic').onchange = () => fSet('style', $('fItalic').checked ? 'italic' : 'normal');
+$('fShade').onchange = () => { front.shade = $('fShade').checked; drawFront(); previewFront(); };
+$('fReset').onclick = () => { front = {}; drawFront(); previewFront(); };
+$('fApply').onclick = async () => {
+  $('fApply').disabled = true; $('fStatus').textContent = 'Redrawing every language…';
+  const r = await run(() => q.applyFront(front));
+  $('fApply').disabled = false;
+  $('fStatus').textContent = r ? 'Done: every language now has these words.' : '';
+  if (r && r.wrap) { $('wrapImg').src = r.wrap; $('frontImg').src = r.wrap; $('lookImg').src = r.wrap; }
+};
+async function loadFront() {
+  const st = await q.frontState().catch(() => null);
+  if (!st) return;
+  frontBase = st.design; front = st.front || {};
+  drawFront();
+  if (result && result.wrap) { $('frontImg').src = result.wrap; $('frontImg').classList.remove('hidden'); }
+}
+function fontsLoaded(f) {
+  fonts = f;
+  // grouped by kind so 500 fonts are easy to look through
+  const groups = {};
+  for (const [n, v] of Object.entries(f)) { const g = v.own ? 'Your own fonts' : /script|hand|calligraph|brush|wedding|marker/i.test(v.kind) ? 'Script and handwriting' : /sans|condensed|narrow|poster|sporty|tech/i.test(v.kind) ? 'Sans (plain)' : /serif|book|capitals|Caslon|Victorian|didone|slab/i.test(v.kind) ? 'Serif (book style)' : /typewriter/i.test(v.kind) ? 'Typewriter' : 'Decorative and display'; (groups[g] = groups[g] || []).push([n, v]); }
+  const order = ['Your own fonts', 'Serif (book style)', 'Sans (plain)', 'Decorative and display', 'Script and handwriting', 'Typewriter'];
+  const opts = order.filter((g) => groups[g]).map((g) => `<optgroup label="${g}">${groups[g].sort((a, b) => a[0].localeCompare(b[0])).map(([n, v]) => `<option value="${n}">${n}${v.extra ? '' : ` (${v.kind})`}</option>`).join('')}</optgroup>`).join('');
+  $('fFont').innerHTML = opts;
+  const keep = $('lBodyFont').value;
+  $('lBodyFont').innerHTML = `<option value="">The design's own</option>${opts}`;
+  $('lBodyFont').value = keep;
+  if (frontBase) drawFront();
+}
+q.coverFonts().then(fontsLoaded);
+async function fontsAdded(added) {
+  if (!added || !added.length) return;
+  fontsLoaded(await q.coverFonts());
+  $('fontMsg').textContent = `Added: ${[...new Set(added.map((a) => a.family))].join(', ')}. It is now in every font list.`;
+  fSet('font', added[0].family);
+}
+dropZone($('fontDrop'), async (file) => fontsAdded(await run(() => q.dropFont([file]))), async () => fontsAdded(await run(() => q.addFont())));
+$('lInkAuto').onclick = () => change('ink', '');
+$('lReset').onclick = () => { look = { template: look.template }; drawLook(); previewLook(); };
+$('lApply').onclick = async () => {
+  $('lApply').disabled = true;
+  const ok = await applyBack();
+  $('lApply').disabled = false;
+  $('lStatus').textContent = ok ? 'Done: every language now has this back cover.' : '';
+  if (ok && result.wrap) { $('lookImg').src = result.wrap; $('lookImg').classList.remove('hidden'); }
+};
+window.gaz.quick.backTemplates().then((list) => {
+  templates = list;
+  $('tpls').innerHTML = '';
+  for (const t of list) {
+    const b = document.createElement('button');
+    b.className = 'tpl'; b.dataset.id = t.id; b.setAttribute('role', 'radio');
+    b.innerHTML = `<b></b><span></span>`; b.querySelector('b').textContent = t.name; b.querySelector('span').textContent = t.about;
+    b.onclick = () => { look = { template: t.id }; drawLook(); previewLook(); };
+    $('tpls').appendChild(b);
+  }
+  drawLook();
+});
 
 // ---------------------------------------------------------------- finish → screen 4
 
@@ -305,6 +521,11 @@ $('again').onclick = () => { book = null; result = null; $('bookFound').classLis
 
 $('gpSite').onclick = () => q.googlePlay('site');
 $('gpFolder').onclick = () => q.googlePlay('folder');
+$('koboSite').onclick = () => q.kobo('site');
+$('koboFolder').onclick = () => q.kobo('folder');
 $('studioBtn').onclick = () => window.gaz.openStudio();
+// the Gaz account this computer is signed in with
+window.gaz.accountInfo().then((a) => { $('accountBtn').textContent = a.email ? `👤 ${a.name || a.email}` : ''; });
+$('accountBtn').onclick = () => { if (confirm('Sign out of your Gaz account on this computer? You will need your email and password to sign in again.')) window.gaz.signOut(); };
 
 init();

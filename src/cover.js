@@ -60,6 +60,114 @@ const STYLES = {
   elegant: { title: 'Crimson', body: 'Crimson', titleCase: 'uppercase', spacing: '0.12em' },
 };
 
+// ---------------------------------------------------------------- the back cover's look
+// Ready-made back covers. The author picks one, then can change any part in
+// the editing panel (sizes, bold, italic, heading, alignment, photo, text box,
+// colour). Sizes are in points; 0 means "the usual size for this book size".
+const BACK_TEMPLATES = {
+  classic: { name: 'Classic', about: 'Description and author together in one box, easy to read.',
+    descPt: 0, bioPt: 0, bioBold: false, bioItalic: false, heading: false, align: 'justify', photo: 'm', photoShape: 'round', box: 'auto', layout: 'one' },
+  bold: { name: 'Bold', about: 'Bigger words, the author in bold under an "About the author" heading.',
+    descPt: 1, bioPt: 1, bioBold: true, bioItalic: false, heading: true, align: 'justify', photo: 'm', photoShape: 'round', box: 'auto', layout: 'one' },
+  centred: { name: 'Centred', about: 'Everything centred, a large photo above the author\'s words.',
+    descPt: 0, bioPt: 0, bioBold: false, bioItalic: false, heading: true, align: 'center', photo: 'l', photoShape: 'round', box: 'auto', layout: 'one' },
+  light: { name: 'Light panel', about: 'A cream panel with dark words: clear on any picture.',
+    descPt: 0, bioPt: 0, bioBold: false, bioItalic: false, heading: true, align: 'justify', photo: 'm', photoShape: 'square', box: 'light', layout: 'one' },
+  spotlight: { name: 'Author spotlight', about: 'The author gets a panel of their own, with a large photo.',
+    descPt: 0, bioPt: 0.5, bioBold: false, bioItalic: false, heading: true, align: 'justify', photo: 'l', photoShape: 'round', box: 'auto', layout: 'two' },
+  minimal: { name: 'Minimal', about: 'No box, a big top line, words straight on the cover.',
+    descPt: 0, bioPt: 0, bioBold: false, bioItalic: false, heading: false, align: 'left', photo: 's', photoShape: 'round', box: 'none', layout: 'one', bigTag: true },
+  elegant: { name: 'Elegant', about: 'Centred, a thin double frame, spaced capital heading and a fine line.',
+    descPt: 0, bioPt: 0, heading: true, caps: true, align: 'center', photo: 'm', photoShape: 'round', box: 'auto', frame: 'double', divider: true, font: 'book' },
+  modern: { name: 'Modern', about: 'Clean plain letters, square photo and a coloured bar.',
+    descPt: 0, bioPt: 0, heading: true, caps: true, align: 'left', photo: 'm', photoShape: 'square', box: 'dark', font: 'clean', accent: '#e8731a', frame: 'bar' },
+  magazine: { name: 'Magazine', about: 'A big first paragraph, a line, then the author in a side panel.',
+    descPt: 0, bioPt: 0, heading: true, align: 'justify', photo: 'l', photoShape: 'round', box: 'auto', layout: 'two', lead: true, divider: true },
+  framed: { name: 'Framed', about: 'A dark box with a thin frame around the words.',
+    descPt: 0, bioPt: 0, heading: true, align: 'justify', photo: 'm', photoShape: 'round', box: 'dark', frame: 'line' },
+  faith: { name: 'Faith', about: 'Centred, warm gold heading and lines, gentle italic author words.',
+    descPt: 0.5, bioPt: 0, bioItalic: true, heading: true, align: 'center', photo: 'm', photoShape: 'round', box: 'auto', accent: '#d9b45a', divider: true, frame: 'corners' },
+  children: { name: "Children's", about: 'Big friendly words, a large photo and a soft cream box.',
+    descPt: 1.5, bioPt: 1, bioBold: true, heading: true, align: 'left', photo: 'l', photoShape: 'round', box: 'light', rounded: true, font: 'clean' },
+  thriller: { name: 'Thriller', about: 'Tall capital top line, red accent, dark box, sharp edges.',
+    descPt: 0, bioPt: 0, heading: true, caps: true, align: 'left', photo: 'm', photoShape: 'square', box: 'dark', accent: '#d23b2f', bigTag: true, frame: 'bar', tagFont: 'tall' },
+  romance: { name: 'Romance', about: 'Soft rose accent, centred, gentle corners and italic author words.',
+    descPt: 0, bioPt: 0, bioItalic: true, heading: true, align: 'center', photo: 'm', photoShape: 'round', box: 'auto', accent: '#f0a6b8', frame: 'corners', rounded: true },
+  business: { name: 'Business', about: 'Plain and clear for non-fiction: left aligned, blue bar, square photo.',
+    descPt: 0, bioPt: 0, heading: true, caps: true, align: 'left', photo: 's', photoShape: 'square', box: 'light', accent: '#1f5fa8', frame: 'bar', font: 'clean', divider: true },
+  gold: { name: 'Gold edge', about: 'A gold frame and gold heading on a dark box: rich and classic.',
+    descPt: 0, bioPt: 0, bioBold: false, heading: true, caps: true, align: 'justify', photo: 'm', photoShape: 'round', box: 'dark', accent: '#d4af37', frame: 'double' },
+  big: { name: 'Easy to read', about: 'The largest words for older readers, nothing fancy.',
+    descPt: 2, bioPt: 2, heading: true, align: 'left', photo: 'm', photoShape: 'round', box: 'dark', font: 'clean' },
+};
+const BACK_DEFAULTS = { descPt: 0, bioPt: 0, bioBold: false, bioItalic: false, heading: false, caps: false, align: 'justify', photo: 'm', photoShape: 'round', box: 'auto', layout: 'one',
+  bigTag: false, frame: 'none', divider: false, lead: false, font: 'book', accent: '', rounded: false, tagFont: '',
+  bodyFont: '', lineGap: 0, tagPt: 0, moveDown: 0, width: 100, bioGap: 0 };
+for (const k of Object.keys(BACK_TEMPLATES)) BACK_TEMPLATES[k] = { ...BACK_DEFAULTS, ...BACK_TEMPLATES[k] };
+const BACK_KEYS = ['descPt', 'bioPt', 'bioBold', 'bioItalic', 'heading', 'headingText', 'align', 'photo', 'photoShape', 'box', 'ink', 'layout', 'bigTag',
+  'caps', 'frame', 'divider', 'lead', 'font', 'accent', 'rounded', 'tagFont',
+  'bodyFont', 'lineGap', 'tagPt', 'moveDown', 'width', 'bioGap'];
+
+// The look to use: the template, with every part the author changed on top.
+// Sizes come back in points for this book size.
+function backLook(back = {}, trimW = 6) {
+  const t = BACK_TEMPLATES[back.template] || BACK_TEMPLATES.classic;
+  const out = { template: BACK_TEMPLATES[back.template] ? back.template : 'classic', ...t, headingText: 'About the author', ink: '' };
+  for (const k of BACK_KEYS) if (back[k] !== undefined && back[k] !== null && back[k] !== '') out[k] = back[k];
+  const base = trimW < 5.6 ? 10.5 : 11.5;
+  // a size under 6 is a change from the usual size (the template's); 6 and up is the size itself
+  const pt = (v, usual) => (Number(v) >= 6 ? Number(v) : usual + (Number(v) || 0));
+  out.descPt = Math.min(16, pt(out.descPt, base));
+  out.bioPt = Math.min(16, pt(out.bioPt, base - 0.5));
+  return out;
+}
+
+function backCss(L, { ink, wrap, img, st, s }) {
+  const photo = { s: 0.65, m: 0.9, l: 1.2 }[L.photo] || 0.9;
+  const radius = L.photoShape === 'square' ? '0.06in' : '50%';
+  const colour = L.ink || (L.box === 'light' ? '#24201c' : ink);
+  const box = { light: 'rgba(253,249,240,.93)', dark: 'rgba(0,0,0,.55)', none: 'transparent' }[L.box] || (wrap && img ? 'rgba(0,0,0,.42)' : 'transparent');
+  const centred = L.align === 'center';
+  return `
+.back .box{background:${box};color:${colour}}
+.back .blurb p{font-size:${L.descPt}pt;text-align:${L.align}}
+.back .tag{text-align:${centred ? 'center' : 'left'}${L.bigTag ? `;font-size:${Math.min(0.34, s.trimW * 0.058)}in` : ''}}
+.back .bio{font-size:${L.bioPt}pt;font-style:${L.bioItalic ? 'italic' : 'normal'};font-weight:${L.bioBold ? 700 : 400};opacity:1;text-align:${L.align}}
+.back .bio p{margin-bottom:0.06in}
+.back .bio h4{font-family:${st.title},serif;font-weight:normal;font-style:normal;font-size:${(L.bioPt + 2.5).toFixed(1)}pt;margin:0 0 0.08in;letter-spacing:.04em;text-align:${centred ? 'center' : 'left'}}
+.back .bio .ap{width:${photo}in;height:${photo}in;border-radius:${radius};border-color:${colour}${centred ? ';float:none;display:block;margin:0 auto 0.12in' : ''}}
+${L.layout === 'two' ? `.back .bio{margin-top:0.26in;padding:0.18in 0.2in;border-left:0.06in solid ${colour};background:${L.box === 'light' ? 'rgba(0,0,0,.05)' : 'rgba(255,255,255,.08)'};border-radius:0.04in}` : ''}
+${L.box === 'none' ? '.back .box{padding-left:0;padding-right:0}' : ''}
+${extraCss(L, colour, st)}`;
+}
+
+// The newer parts of a look: letters, frames, lines, colour accent.
+function extraCss(L, colour, st) {
+  const acc = L.accent || colour;
+  const font = { clean: 'Noto', serif: 'Noto', book: '' }[L.font] || '';
+  const out = [];
+  if (font) out.push(`.back .blurb,.back .bio{font-family:${font},serif}`);
+  if (L.font === 'clean') out.push('.back .blurb p,.back .bio{line-height:1.42;letter-spacing:.005em}');
+  out.push(`.back .bio h4{color:${acc}${L.caps ? ';text-transform:uppercase;letter-spacing:.16em;font-size:' + (L.bioPt + 1).toFixed(1) + 'pt' : ''}${L.font === 'clean' && L.caps ? ';font-family:Bebas,sans-serif;font-size:' + (L.bioPt + 4).toFixed(1) + 'pt;letter-spacing:.08em' : ''}}`);
+  if (L.accent) out.push(`.back .tag{color:${acc}}.back .bio .ap{border-color:${acc}}`);
+  if (L.tagFont === 'tall') out.push('.back .tag{font-family:Bebas,sans-serif;text-transform:uppercase;letter-spacing:.03em;line-height:1}');
+  if (L.rounded) out.push('.back .box{border-radius:0.18in}');
+  if (L.frame === 'line') out.push(`.back .box{border:0.012in solid ${acc}}`);
+  if (L.frame === 'double') out.push(`.back .box{border:0.035in double ${acc};outline:0.01in solid ${acc};outline-offset:-0.09in}`);
+  if (L.frame === 'bar') out.push(`.back .box{border-top:0.07in solid ${acc}}`);
+  if (L.frame === 'corners') out.push(`.back .box{background-image:linear-gradient(${acc},${acc}),linear-gradient(${acc},${acc}),linear-gradient(${acc},${acc}),linear-gradient(${acc},${acc}),linear-gradient(${acc},${acc}),linear-gradient(${acc},${acc}),linear-gradient(${acc},${acc}),linear-gradient(${acc},${acc});background-repeat:no-repeat;background-size:0.45in 0.015in,0.015in 0.45in,0.45in 0.015in,0.015in 0.45in,0.45in 0.015in,0.015in 0.45in,0.45in 0.015in,0.015in 0.45in;background-position:0.08in 0.08in,0.08in 0.08in,calc(100% - 0.08in) 0.08in,calc(100% - 0.08in) 0.08in,0.08in calc(100% - 0.08in),0.08in calc(100% - 0.08in),calc(100% - 0.08in) calc(100% - 0.08in),calc(100% - 0.08in) calc(100% - 0.08in)}`);
+  if (L.divider) out.push(`.back .bio{border-top:0.012in solid ${acc};padding-top:0.16in}${L.align === 'center' ? '' : ''}`);
+  // the author's own fine tuning: any font, line spacing, top-line size, where the box sits and how wide it is
+  if (L.bodyFont) out.push(`.back .blurb,.back .bio{font-family:"${L.bodyFont}",${font || 'Crimson'},serif}`);
+  if (Number(L.lineGap)) out.push(`.back .blurb p,.back .bio{line-height:${Number(L.lineGap)}}`);
+  if (Number(L.tagPt)) out.push(`.back .tag{font-size:${Number(L.tagPt)}pt}`);
+  if (Number(L.moveDown)) out.push(`.back .box{margin-top:${Number(L.moveDown)}in;max-height:calc(var(--boxh) - ${Number(L.moveDown)}in)}`);
+  if (Number(L.width) && Number(L.width) < 100) out.push(`.back .box{right:auto;width:calc((100% - ${0.25 + BLEED + 0.25}in) * ${Number(L.width) / 100})${L.align === 'center' ? ';left:0;right:0;margin-left:auto;margin-right:auto' : ''}}`);
+  if (Number(L.bioGap)) out.push(`.back .bio{margin-top:${Number(L.bioGap)}in}`);
+  if (L.lead) out.push(`.back .blurb p:first-child{font-size:${(L.descPt + 2.5).toFixed(1)}pt;font-style:italic;line-height:1.25;text-align:left}`);
+  return out.join('\n');
+}
+
 // The words of a design card (see src/cover-design.js) as CSS.
 function designCss(D, s) {
   const W = s.trimW;
@@ -72,13 +180,15 @@ function designCss(D, s) {
     outline: '-webkit-text-stroke:0.012in rgba(0,0,0,.7);paint-order:stroke fill;text-shadow:0 0.02in 0.06in rgba(0,0,0,.45)',
     none: 'text-shadow:none',
   }[e.effect] || 'text-shadow:0 0.02in 0.09in rgba(0,0,0,.6)');
-  const rule = (sel, e, kind) => `${sel}{font-family:"${e.font}",serif;font-weight:${e.weight};font-style:${e.style};color:${e.colour};font-size:${(sizes[kind][e.size] || sizes[kind].medium) * W}in;letter-spacing:${spacing[e.spacing] || spacing.normal};text-transform:${cases[e.case] || 'none'};text-align:${e.align || 'center'};line-height:1.05;${effect(e)}}`;
+  const rule = (sel, e, kind) => `${sel}{font-family:"${e.font}",serif;font-weight:${e.weight};font-style:${e.style};color:${e.colour};font-size:${((sizes[kind][e.size] || sizes[kind].medium) * W * (Number(e.scale) || 1)).toFixed(3)}in;position:relative;top:${Number(e.nudge) || 0}in;letter-spacing:${spacing[e.spacing] || spacing.normal};text-transform:${cases[e.case] || 'none'};text-align:${e.align || 'center'};line-height:1.05;${effect(e)}}`;
   return [
     `.lay{position:absolute;left:0.35in;right:${BLEED + 0.35}in;top:${BLEED + 0.5}in;bottom:${BLEED + 0.45}in;display:flex;flex-direction:column;overflow:hidden}`,
     '.g-top,.g-bot{flex:0 0 auto}.g-mid{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;min-height:0}',
     rule('.lay h1', D.title, 'title'), '.lay h1{font-size-adjust:none}',
     D.subtitle ? rule('.lay h2', D.subtitle, 'sub') : '', '.lay h2{margin-top:0.16in;line-height:1.2}',
     rule('.lay .da', D.author, 'author'), '.lay .da{margin:0.1in 0}',
+    D.shade ? '.front .shade{display:block}' : '',
+    D.spine ? `.spine .w{font-family:"${D.spine.font}",serif;font-weight:${D.spine.weight || 400};font-style:${D.spine.style || 'normal'};color:${D.spine.colour};letter-spacing:${spacing[D.spine.spacing] || '0.08em'};text-transform:${cases[D.spine.case] || 'uppercase'}}` : '',
   ].join('\n');
 }
 
@@ -89,7 +199,7 @@ function designCss(D, s) {
 function coverHtml(spec) {
   const s = spec.size;
   const st = STYLES[spec.style] || STYLES.classic;
-  const D = spec.design || null;
+  const D = frontDesign(spec, st);
   const fontDir = path.join(__dirname, '..', 'fonts');
   const font = (name, file) => `@font-face{font-family:${name};src:url("${pathToFileURL(path.join(fontDir, file)).href}")}`;
   const img = spec.image ? (spec.image.startsWith('data:') ? spec.image : pathToFileURL(spec.image).href) : '';
@@ -97,6 +207,7 @@ function coverHtml(spec) {
   const ink = (D && D.back.ink) || spec.ink || '#ffffff';
   const wrap = spec.imageMode !== 'front';
   const safe = BLEED + 0.25; // keep words well inside the trim
+  const look = backLook(spec.back, s.trimW);
   const spineWords = s.spineText ? `${esc(spec.title)}<span class="sep"></span>${esc(spec.author)}` : '';
   const guides = spec.guides ? `
 <div class="g" style="left:${BLEED}in;top:${BLEED}in;right:${BLEED}in;bottom:${BLEED}in;border:1px dashed #f0f"></div>
@@ -109,7 +220,7 @@ function coverHtml(spec) {
 ${font('Abril', 'AbrilFatface-Regular.ttf')}${font('Bebas', 'BebasNeue-Regular.ttf')}
 ${font('Crimson', 'CrimsonText-Regular.ttf')}@font-face{font-family:Crimson;font-style:italic;src:url("${pathToFileURL(path.join(fontDir, 'CrimsonText-Italic.ttf')).href}")}
 ${font('Noto', 'NotoSerif-Regular.ttf')}
-${D ? require('./cover-design').fontFaceCss(D, (f) => pathToFileURL(f).href) : ''}
+${require('./cover-design').fontFaceCss(D, (f) => pathToFileURL(f).href, look.bodyFont ? [look.bodyFont] : [])}
 @page{size:${s.width}in ${s.height}in;margin:0}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:${s.width}in;height:${s.height}in;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -122,9 +233,9 @@ body{position:relative;background:${bg};color:${ink};font-family:${st.body},seri
 .front h2{font-style:italic;font-weight:normal;font-size:${Math.min(0.24, s.trimW * 0.042)}in;margin-top:0.18in;text-shadow:0 0.01in 0.05in rgba(0,0,0,.6)}
 .front .a{position:absolute;left:0.4in;right:${BLEED + 0.4}in;bottom:${BLEED + 0.6}in;text-align:center;font-family:${st.title},serif;font-size:${Math.min(0.3, s.trimW * 0.05)}in;letter-spacing:.14em;text-transform:uppercase;text-shadow:0 0.01in 0.05in rgba(0,0,0,.6)}
 .spine .in{position:absolute;left:0;right:0;top:${SPINE_SAFE}in;bottom:${SPINE_SAFE}in;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.spine .w{writing-mode:vertical-rl;white-space:nowrap;font-family:${st.title},serif;font-size:${Math.max(0.08, Math.min(0.3, (s.spine - 0.125) * 0.62))}in;letter-spacing:.08em;text-transform:uppercase}
+.spine .w{writing-mode:vertical-rl;white-space:nowrap;font-family:${st.title},serif;font-size:${(Math.max(0.08, Math.min(0.3, (s.spine - 0.125) * 0.62)) * (D && D.spine && Number(D.spine.scale) || 1)).toFixed(3)}in;letter-spacing:.08em;text-transform:uppercase}
 .spine .sep{display:inline-block;height:0.35in}
-.back .box{position:absolute;left:${safe}in;right:${0.25}in;top:${safe}in;max-height:${(s.height - safe - (BLEED + 0.25 + BARCODE.h + 0.2)).toFixed(3)}in;overflow:hidden;background:${wrap && img ? 'rgba(0,0,0,.42)' : 'transparent'};padding:0.28in 0.3in;border-radius:0.04in}
+.back .box{--boxh:${(s.height - safe - (BLEED + 0.25 + BARCODE.h + 0.2)).toFixed(3)}in;position:absolute;left:${safe}in;right:${0.25}in;top:${safe}in;max-height:var(--boxh);overflow:hidden;background:${wrap && img ? 'rgba(0,0,0,.42)' : 'transparent'};padding:0.28in 0.3in;border-radius:0.04in}
 .back .tag{font-family:${st.title},serif;font-size:${Math.min(0.26, s.trimW * 0.045)}in;line-height:1.15;margin-bottom:0.16in;text-transform:${st.titleCase === 'uppercase' ? 'uppercase' : 'none'}}
 .back .blurb p{font-size:${s.trimW < 5.6 ? 10.5 : 11.5}pt;line-height:1.38;margin-bottom:0.09in;text-align:justify}
 .back .bio{margin-top:0.18in;font-style:italic;font-size:${s.trimW < 5.6 ? 9 : 10}pt;line-height:1.35;opacity:.9;overflow:hidden}
@@ -132,18 +243,20 @@ body{position:relative;background:${bg};color:${ink};font-family:${st.body},seri
 .barcode{position:absolute;right:0.25in;bottom:${BLEED + 0.25}in;width:${BARCODE.w}in;height:${BARCODE.h}in;background:#fff;color:#999;font:8pt sans-serif;display:flex;align-items:center;justify-content:center}
 .g{position:absolute;pointer-events:none}
 ${D ? designCss(D, s) : ''}
-${D ? `.spine .w{font-family:"${D.title.font}",serif;font-weight:${D.title.weight};color:${D.back.accent || D.title.colour}}
+${backCss(look, { ink, wrap, img, st, s })}
+${D && !D.spine ? `.spine .w{font-family:"${D.title.font}",serif;font-weight:${D.title.weight};color:${D.back.accent || D.title.colour}}` : ''}
+${D ? `
 .back .tag{font-family:"${D.title.font}",serif;font-weight:${D.title.weight};color:${D.back.accent || D.title.colour};text-transform:none}` : ''}
 </style></head><body>
 ${img && wrap ? `<div class="art" style="left:0;right:0"></div>` : ''}
 ${img && !wrap ? `<div class="art" style="left:${s.front.x}in;width:${s.front.w}in"></div>` : ''}
 <div class="panel back" style="left:0;width:${s.back.w}in">
-  <div class="box">${spec.tagline ? `<div class="tag">${esc(spec.tagline)}</div>` : ''}<div class="blurb">${paras(spec.blurb)}</div>${spec.bio || spec.authorPhoto ? `<div class="bio">${spec.authorPhoto ? `<img class="ap" src="${spec.authorPhoto}" alt="">` : ''}${paras(spec.bio)}</div>` : ''}</div>
+  <div class="box">${spec.tagline ? `<div class="tag">${esc(spec.tagline)}</div>` : ''}<div class="blurb">${paras(spec.blurb)}</div>${spec.bio || spec.authorPhoto ? `<div class="bio">${spec.authorPhoto ? `<img class="ap" src="${spec.authorPhoto}" alt="">` : ''}${look.heading && spec.bio ? `<h4>${esc(spec.bioHeading || look.headingText)}</h4>` : ''}${paras(spec.bio)}</div>` : ''}</div>
   <div class="barcode">${spec.guides ? 'Barcode area (KDP adds it)' : ''}</div>
 </div>
 <div class="panel spine" style="left:${s.spineBox.x}in;width:${s.spine}in">${spineWords ? `<div class="in"><div class="w">${spineWords}</div></div>` : ''}</div>
 <div class="panel front" style="left:${s.front.x}in;width:${s.front.w}in">
-${spec.frontReady && img ? '' : D ? designedFront(spec, D) : `  ${img ? '<div class="shade"></div>' : ''}
+${spec.frontReady && img ? '' : D ? `${img ? '<div class="shade" style="display:none"></div>' : ''}${designedFront(spec, D)}` : `  ${img ? '<div class="shade"></div>' : ''}
   <div class="t"><h1>${esc(spec.title)}</h1>${spec.subtitle ? `<h2>${esc(spec.subtitle)}</h2>` : ''}</div>
   <div class="a">${esc(spec.author)}</div>`}
 </div>
@@ -165,7 +278,7 @@ ${guides}
   }
   function fit() {
     var box = document.querySelector('.back .box');
-    shrink(box, '.tag, .blurb p, .bio p', function () { return box.scrollHeight <= box.clientHeight + 1; }, 8);
+    shrink(box, '.tag, .blurb p, .bio p, .bio h4', function () { return box.scrollHeight <= box.clientHeight + 1; }, 8);
     var h1 = document.querySelector('.front h1');
     var lh = h1 && parseFloat(getComputedStyle(h1).lineHeight);
     shrink(h1, '', function () { return h1.scrollWidth <= h1.clientWidth + 1 && h1.offsetHeight <= lh * 4.2; }, 14);
@@ -186,6 +299,33 @@ ${guides}
 }
 
 // The front words placed as the design card says: top, middle or bottom.
+// The front's words as a design (see designCss): a Gemini design card, the
+// author's own changes from the front editor (spec.front), or both.
+// spec.front: { title, subtitle, author, spine: { font, weight, style, colour, scale, nudge,
+//   position, align, case, spacing, effect } } (any part may be left out), shade: true/false
+const STYLE_FONTS = { Abril: 'Abril Fatface', Bebas: 'Bebas Neue', Crimson: 'Cormorant Garamond', Noto: 'Merriweather' };
+function defaultDesign(spec, st) {
+  const ink = spec.ink || '#ffffff';
+  const titleFont = STYLE_FONTS[st.title] || 'Playfair Display';
+  return {
+    title: { font: titleFont, weight: 400, style: 'normal', colour: ink, position: 'top', align: 'center', case: st.titleCase === 'uppercase' ? 'upper' : 'normal', size: 'large', spacing: st.spacing && st.spacing !== '0' ? 'wide' : 'normal', effect: 'shadow' },
+    subtitle: { font: 'EB Garamond', weight: 500, style: 'italic', colour: ink, position: 'top', align: 'center', case: 'normal', size: 'small', spacing: 'normal', effect: 'shadow' },
+    author: { font: titleFont, weight: 400, style: 'normal', colour: ink, position: 'bottom', align: 'center', case: 'upper', size: 'medium', spacing: 'wide', effect: 'shadow' },
+    back: { bg: spec.bg || '', ink: spec.ink || '', accent: '' },
+    shade: true,
+  };
+}
+function frontDesign(spec, st) {
+  const f = spec.front && Object.keys(spec.front).length ? spec.front : null;
+  if (!f) return spec.design || null;
+  const base = spec.design || defaultDesign(spec, st);
+  const D = { ...base, back: { ...base.back } };
+  for (const k of ['title', 'subtitle', 'author']) D[k] = { ...(base[k] || base.title), ...(f[k] || {}) };
+  if (f.spine) D.spine = { font: D.title.font, weight: D.title.weight, colour: D.back.accent || D.title.colour, ...f.spine };
+  if (f.shade !== undefined) D.shade = !!f.shade;
+  return D;
+}
+
 function designedFront(spec, D) {
   const titleBlock = `<div class="tb"><h1>${esc(spec.title)}</h1>${spec.subtitle ? `<h2>${esc(spec.subtitle)}</h2>` : ''}</div>`;
   const author = spec.author ? `<div class="da">${esc(spec.author)}</div>` : '';
@@ -212,4 +352,4 @@ function imagePrompts({ title, genre, mood, setting, details, size }) {
   };
 }
 
-module.exports = { coverSize, coverHtml, imagePrompts, printEstimate, PAPER, BLEED, BARCODE, SPINE_TEXT_MIN_PAGES, SPINE_EDGE, SPINE_SAFE };
+module.exports = { frontDesign, defaultDesign, BACK_TEMPLATES, backLook, coverSize, coverHtml, imagePrompts, printEstimate, PAPER, BLEED, BARCODE, SPINE_TEXT_MIN_PAGES, SPINE_EDGE, SPINE_SAFE };

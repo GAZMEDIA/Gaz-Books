@@ -13,6 +13,7 @@ const { translateBook, translateStrings } = require('./translate');
 const { kdpLanguage } = require('./kdp-languages');
 const kit = require('./kit-offline');
 const { writeGooglePlay } = require('./googleplay');
+const { writeKobo } = require('./kobo');
 const ideas = require('./book-ideas');
 const coverDesign = require('./cover-design');
 const { suggestGenres } = require('./genres');
@@ -72,7 +73,9 @@ async function makeEverything(book0, opts, deps, onProgress = () => {}) {
   const genre = kit.detectGenre(book);
   // (from the author's marketing kit when they gave one: those parts exactly as written)
   const fullDesc = mkit && mkit.description ? mkit.description : kit.description(book, opts.aboutBook, genre);
-  const packed = mkit && mkit.keywords.length ? mk.packKeywords(mkit.keywords) : { boxes: kit.keywords(book, genre), extra: [] };
+  // the author's keywords exactly as written, one per box, in their order (none merged or changed)
+  const asGiven = (keys) => ({ boxes: keys.slice(0, 7), extra: keys.slice(7) });
+  const packed = mkit && mkit.keywords.length ? asGiven(mkit.keywords) : { boxes: kit.keywords(book, genre), extra: [] };
   const words = {
     desc: mkit && mkit.description ? mk.backBlurb(fullDesc) : fullDesc, // the back cover
     amazonDesc: fullDesc, // the Amazon listing
@@ -117,11 +120,11 @@ async function makeEverything(book0, opts, deps, onProgress = () => {}) {
       const name = (kdpLanguage(code) || {}).name || code;
       const b = await translateBook(book, tr(code), (p) => report(code, `Translating into ${name}`, p * 0.85));
       const allKeys = kitKeys || words.keys;
-      const list = [words.desc, words.amazonDesc, allKeys.join('\n'), words.quote, words.bio, words.shortBio];
-      const [desc, amazonDesc, keys, quote, bio, sbio] = await translateStrings(list, tr(code));
+      const list = [words.desc, words.amazonDesc, allKeys.join('\n'), words.quote, words.bio, words.shortBio, (opts.backStyle && opts.backStyle.headingText) || 'About the author'];
+      const [desc, amazonDesc, keys, quote, bio, sbio, heading] = await translateStrings(list, tr(code));
       const tk = keys.split('\n').map((k) => k.trim()).filter(Boolean);
-      const p = kitKeys ? mk.packKeywords(tk) : { boxes: tk, extra: [] }; // the author's keywords, translated, packed into 7 boxes again
-      return { book: b, words: { desc, amazonDesc, keys: p.boxes, extraKeys: p.extra, quote, bio, shortBio: sbio } };
+      const p = kitKeys ? asGiven(tk) : { boxes: tk, extra: [] }; // the author's keywords, translated one by one, same order
+      return { book: b, words: { desc, amazonDesc, keys: p.boxes, extraKeys: p.extra, quote, bio, shortBio: sbio, heading } };
     });
     chain = job.catch(() => {});
     return job;
@@ -147,8 +150,15 @@ async function makeEverything(book0, opts, deps, onProgress = () => {}) {
       trim: opts.trim || '6x9', pages: res.pageCount, paper: 'white', title: res.book.title, subtitle: res.book.subtitle || '',
       author: res.book.author || '', tagline: w.quote, blurb: w.desc.replace(/\n?Inside this book:[\s\S]*$/, '').trim() || w.desc,
       bio: w.shortBio, authorPhoto: a.photo || '', imageMode: 'front', ...look,
+      back: { ...(opts.backStyle || {}) }, // the back cover's look (src/cover.js BACK_TEMPLATES)
+      bioHeading: w.heading || (opts.backStyle && opts.backStyle.headingText) || '',
     };
     save(`${base} - Amazon listing.txt`, kit.listingText({ lang, title: res.book.title, subtitle: res.book.subtitle, author: res.book.author, desc: w.amazonDesc, keys: w.keys, extraKeys: w.extraKeys, categories, bio: w.bio, pages: res.pageCount, printMade: pdfMade, fromKit: !!mkit }));
+    // the author's own marketing kit, as it came (translated line by line for other languages)
+    if (mkit) {
+      const translate = code === source ? null : (list) => translateStrings(list, tr(code));
+      files.push(...await mk.writeKitFiles(mkit, dir, { language: lang.name, translate, plainOnly: !lang.print }));
+    }
     save('How to upload to Amazon.txt', kit.uploadGuide({ lang, trim: opts.trim || '6x9', pages: res.pageCount, printMade: pdfMade, aiCover: !!(opts.cover && opts.cover.image) }));
     const ed = { code, name: lang.name, dir, base, pages: res.pageCount, printMade: pdfMade, coverSpec, files,
       title: res.book.title, subtitle: res.book.subtitle || '', author: res.book.author || '', words: w, book: b, lang };
@@ -159,12 +169,13 @@ async function makeEverything(book0, opts, deps, onProgress = () => {}) {
   // the zip and the Google Play folder are made by finish(), after "Check before printing"
   return { folder, zipPath: path.join(folder, `${safeName(book.title)}.zip`), editions, genre, isbns: opts.isbns || {}, prompt, designRequest, wordsPrompt, promptFile, notes, genres: suggestGenres(book, genre),
     trim: opts.trim || '6x9', source, aboutAuthor: a, suggestion: kit.pullQuote(book), seconds: (Date.now() - t0) / 1000,
-    categories, fromKit: !!mkit, kitFound: mkit ? mk.found(mkit) : null };
+    categories, fromKit: !!mkit, kitFound: mkit ? mk.found(mkit) : null, series: (mkit && mkit.series) || '' };
 }
 
-// The last stage: every language ready for Google Play too, and everything in one zip.
+// The last stage: every language ready for Google Play and Kobo too, and everything in one zip.
 async function finish(res) {
   writeGooglePlay(res.folder, res.editions, { genre: res.genre, genres: res.genres, isbns: res.isbns });
+  writeKobo(res.folder, res.editions, { isbns: res.isbns, categories: res.fromKit ? res.categories : [], genres: res.genres, series: res.series, fromKit: res.fromKit });
   fs.rmSync(res.zipPath, { force: true });
   res.zipPath = await zipAll(res.folder, path.basename(res.zipPath, '.zip'));
   res.finished = true;
@@ -188,7 +199,8 @@ const blurbOf = (desc) => String(desc || '').replace(/\n?Inside this book:[\s\S]
 function backCover(res) {
   const e = res.editions.find((x) => x.code === res.source) || res.editions[0];
   return { title: e.title, subtitle: e.subtitle, author: e.author,
-    tagline: e.words.quote, desc: blurbOf(e.words.desc), bio: e.words.bio, photo: res.aboutAuthor.photo || '', suggestion: res.suggestion || '' };
+    tagline: e.words.quote, desc: blurbOf(e.words.desc), bio: e.words.bio, photo: res.aboutAuthor.photo || '', suggestion: res.suggestion || '',
+    style: { ...((e.coverSpec && e.coverSpec.back) || {}) } };
 }
 
 // The author changed the back cover: translate the new words for every language,
@@ -201,13 +213,16 @@ async function updateBack(res, vals, deps, onProgress = () => {}) {
   const subtitle = vals.subtitle !== undefined ? vals.subtitle : src.subtitle;
   const author = vals.author || src.author;
   const namesChanged = title !== src.title || subtitle !== src.subtitle;
-  const list = [vals.desc || '', vals.tagline || '', vals.bio || '', shortBio(vals.bio)];
+  // the back cover's look, the same in every language; its "About the author" heading is translated
+  const style = vals.style ? { ...vals.style } : null;
+  const heading = (style && style.headingText) || 'About the author';
+  const list = [vals.desc || '', vals.tagline || '', vals.bio || '', shortBio(vals.bio), heading];
   let n = 0;
   for (const ed of res.editions) {
     onProgress({ step: `Updating ${ed.name}`, p: n++ / res.editions.length });
     const tr = { engine: 'offline', target: ed.code, language: ed.name, source: res.source, offline: deps.offline };
     const own = ed.code === res.source;
-    const [desc, quote, bio, sbio] = own || !list.some(Boolean) ? list : await translateStrings(list, tr);
+    const [desc, quote, bio, sbio, head] = own || !list.some(Boolean) ? list : await translateStrings(list, tr);
     Object.assign(ed.words, { desc, quote, bio, shortBio: sbio });
     if (!res.fromKit) ed.words.amazonDesc = desc; // a kit's Amazon description stays exactly as the author wrote it
     // the cover words: the author's name is the same everywhere; title and subtitle are translated
@@ -247,6 +262,7 @@ async function updateBack(res, vals, deps, onProgress = () => {}) {
     }
     fs.writeFileSync(path.join(ed.dir, `${ed.base} - Amazon listing.txt`), kit.listingText({ lang: ed.lang, title: ed.title, subtitle: ed.subtitle, author: ed.author, desc: ed.words.amazonDesc || desc, keys: ed.words.keys, extraKeys: ed.words.extraKeys || [], categories: res.categories || kit.GENRES[res.genre].categories, bio, pages: ed.pages, printMade: ed.printMade, fromKit: !!res.fromKit }));
     Object.assign(ed.coverSpec, { title: ed.title, subtitle: ed.subtitle, author, tagline: quote, blurb: blurbOf(desc), bio: sbio, authorPhoto: vals.photo || '', pages: ed.pages });
+    if (style) Object.assign(ed.coverSpec, { back: style, bioHeading: head || heading });
     if (deps.renderCover) await drawCovers(ed, deps.renderCover);
   }
   if (namesChanged) { // the zip takes the new title too

@@ -12,7 +12,8 @@
   <div class="steps" aria-label="Steps">
     <span class="dot on" id="dot1">1 Your book</span><span class="dot" id="dot2">2 Languages</span><span class="dot" id="dot3">3 Check</span><span class="dot" id="dot4">4 Download</span>
   </div>
-  <button class="link" id="studioBtn" title="All the tools: AI checks, cover studio, settings and your plan">More tools</button>
+  <div><button class="link" id="accountBtn" title="Your Gaz account. Click to sign out."></button>
+  <button class="link" id="studioBtn" title="All the tools: AI checks, cover studio, settings and your plan">More tools</button></div>
 </header>
 
 <p class="error hidden" id="error" role="alert"></p>
@@ -47,6 +48,7 @@
       <h2>Your marketing kit <span class="opt">(if you have one: GazBook uses it exactly as written)</span></h2>
       <p class="hint">Already have your Amazon description, keywords, categories or cover prompt in a Word, PDF or text file? Put it here. GazBook uses every part you give, word for word, and only makes the parts you don't have. No kit? Skip this: GazBook makes one for you.</p>
       <div class="drop small" id="kitDrop" tabindex="0" role="button" aria-label="Add your marketing kit"><b>📄 Put your marketing kit here</b><br><span class="hint">drag the file(s) here or click. One file or several.</span></div>
+      <p class="error hidden" id="kitError" role="alert"></p>
       <div id="kitFound" class="hidden">
         <p class="success" id="kitHas"></p>
         <p class="hint" id="kitMissing"></p>
@@ -76,7 +78,7 @@
     <details class="more">
       <summary>More options</summary>
       <label>Book size<select id="trim"></select></label>
-      <label>eBook ISBNs, if you have them <span class="opt">(for Google Play; one per language, like: en 9781234567890, fr 9781234567891)</span>
+      <label>eBook ISBNs, if you have them <span class="opt">(for Google Play and Kobo; one per language, like: en 9781234567890, fr 9781234567891)</span>
         <input id="isbns" placeholder="Leave empty if you don't have ISBNs"></label>
     </details>
 
@@ -184,6 +186,93 @@
     <span class="hint" id="bStatus"></span>
   </section>
 
+  <section class="card" id="frontCard">
+    <h2>How the front cover and spine words look <span class="opt">(font, size, colour, place)</span></h2>
+    <div class="tabs" id="fTabs" role="tablist">
+      <button class="tab on" data-k="title">Title</button><button class="tab" data-k="subtitle">Subtitle</button><button class="tab" data-k="author">Author's name</button><button class="tab" data-k="spine">Spine</button>
+    </div>
+    <div class="look">
+      <div class="look-ctrls">
+        <div class="grid2">
+          <label>Font<select id="fFont" class="fontsel"></select></label>
+          <label>Thickness<select id="fWeight"></select></label>
+          <label>Size <output id="fSizeOut"></output><input type="range" id="fSize" min="40" max="180" step="5"></label>
+          <label>Colour<span class="colour"><input type="color" id="fColour"></span></label>
+          <label class="fpos">Place on the cover<select id="fPos"><option value="top">Top</option><option value="middle">Middle</option><option value="bottom">Bottom</option></select></label>
+          <label class="fpos">Move up or down <output id="fNudgeOut"></output><input type="range" id="fNudge" min="-1.5" max="1.5" step="0.05"></label>
+          <label class="fpos">Line up<select id="fAlign"><option value="center">Centre</option><option value="left">Left</option><option value="right">Right</option></select></label>
+          <label>Letters<select id="fCase"><option value="normal">As typed</option><option value="upper">ALL CAPITALS</option><option value="title">Title Case</option><option value="lower">lower case</option></select></label>
+          <label>Letter spacing<select id="fSpacing"><option value="tight">Tight</option><option value="normal">Normal</option><option value="wide">Wide</option></select></label>
+          <label class="fpos">Effect<select id="fEffect"><option value="shadow">Soft shadow</option><option value="glow">Glow</option><option value="outline">Outline</option><option value="none">None</option></select></label>
+        </div>
+        <div class="drop small" id="fontDrop" tabindex="0">＋ <b>Add my own font</b> (.ttf or .otf): drop it here or click<br><span class="hint">Only use fonts that say "free for commercial use", for example with the "Commercial-use" filter on fontspace.com.</span></div>
+        <p class="hint" id="fontMsg"></p>
+        <label class="tick"><input type="checkbox" id="fItalic"> Italic</label>
+        <label class="tick"><input type="checkbox" id="fShade"> Darken the top and bottom of the picture (easier to read)</label>
+        <button class="link" id="fReset">Undo my front changes</button>
+      </div>
+      <div class="look-prev">
+        <img id="frontImg" class="hidden" alt="Your cover with these front words">
+        <p class="hint">The cover here changes as you choose.</p>
+        <button class="primary" id="fApply">Use these words on every language</button>
+        <span class="hint" id="fStatus"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="lookCard">
+    <h2>How your back cover looks <span class="opt">(pick a ready-made design, then change anything)</span></h2>
+    <div class="tpls" id="tpls" role="radiogroup" aria-label="Ready-made back covers"></div>
+    <div class="look">
+      <div class="look-ctrls">
+        <label>Description text size <output id="lDescOut"></output>
+          <input type="range" id="lDesc" min="8" max="16" step="0.5"></label>
+        <label>"About the author" text size <output id="lBioOut"></output>
+          <input type="range" id="lBio" min="8" max="16" step="0.5"></label>
+        <div class="ticks">
+          <label class="tick"><input type="checkbox" id="lBold"> <b>Bold</b> author text</label>
+          <label class="tick"><input type="checkbox" id="lItalic"> <i>Italic</i> author text</label>
+          <label class="tick"><input type="checkbox" id="lHeading"> "About the author" heading</label>
+          <label class="tick"><input type="checkbox" id="lTwo"> Author in a panel of their own</label>
+          <label class="tick"><input type="checkbox" id="lCaps"> Heading in CAPITALS</label>
+          <label class="tick"><input type="checkbox" id="lDivider"> A line between description and author</label>
+          <label class="tick"><input type="checkbox" id="lLead"> Big first paragraph</label>
+          <label class="tick"><input type="checkbox" id="lRounded"> Rounded box corners</label>
+        </div>
+        <label>Heading words <input id="lHeadText" placeholder="About the author"></label>
+        <div class="grid2">
+          <label>Line up the words<select id="lAlign"><option value="justify">Even edges (justified)</option><option value="left">Left</option><option value="center">Centred</option></select></label>
+          <label>Author photo<select id="lPhoto"><option value="s">Small</option><option value="m">Medium</option><option value="l">Large</option></select></label>
+          <label>Photo shape<select id="lShape"><option value="round">Round</option><option value="square">Square</option></select></label>
+          <label>Box behind the words<select id="lBox"><option value="auto">Automatic</option><option value="dark">Dark</option><option value="light">Light (cream)</option><option value="none">No box</option></select></label>
+          <label>Letters<select id="lFont"><option value="book">Book (like the inside)</option><option value="clean">Clean and plain</option></select></label>
+          <label>Frame<select id="lFrame"><option value="none">None</option><option value="line">Thin line</option><option value="double">Double line</option><option value="bar">Bar on top</option><option value="corners">Corners</option></select></label>
+          <label>Accent colour <span class="opt">(heading, lines, frame)</span>
+            <span class="colour"><input type="color" id="lAccent" value="#d4af37"><button class="link" id="lAccentAuto">Design's own</button></span></label>
+          <label>Text colour <span class="opt">(empty = automatic)</span>
+            <span class="colour"><input type="color" id="lInk" value="#ffffff"><button class="link" id="lInkAuto">Automatic</button></span></label>
+        </div>
+        <details class="more" open><summary>Move and fine-tune</summary>
+          <div class="grid2">
+            <label>Font for the words<select id="lBodyFont" class="fontsel"><option value="">The design's own</option></select></label>
+            <label>Line spacing <output id="lLineOut"></output><input type="range" id="lLine" min="1.1" max="2" step="0.05"></label>
+            <label>Top line size <output id="lTagOut"></output><input type="range" id="lTag" min="10" max="36" step="1"></label>
+            <label>Move the words down <output id="lDownOut"></output><input type="range" id="lDown" min="0" max="4" step="0.1"></label>
+            <label>Text box width <output id="lWidthOut"></output><input type="range" id="lWidth" min="55" max="100" step="5"></label>
+            <label>Space before "About the author" <output id="lGapOut"></output><input type="range" id="lGap" min="0" max="1.5" step="0.05"></label>
+          </div>
+        </details>
+        <button class="link" id="lReset">Back to the design's own settings</button>
+      </div>
+      <div class="look-prev">
+        <img id="lookImg" class="hidden" alt="Your paperback cover with this back cover look">
+        <p class="hint" id="lookHint">The cover here changes as you choose. Press "Use this look" to put it on every language.</p>
+        <button class="primary" id="lApply">Use this look on every language</button>
+        <span class="hint" id="lStatus"></span>
+      </div>
+    </div>
+  </section>
+
   <div class="actions">
     <button class="link" id="back3">← Back</button>
     <button class="primary huge" id="finishBtn">Finish my books</button>
@@ -203,10 +292,78 @@
     <button class="primary" id="gpSite">Open Google Play Partner Center</button>
     <button class="ghost" id="gpFolder">Open the Google Play folder</button>
   </section>
+  <section class="card gplay">
+    <h2>Sell on Kobo too</h2>
+    <p class="hint">Every language is ready for Kobo Writing Life in the folder "Kobo Writing Life", with the eBook, the cover, your marketing kit, the details to copy and a step-by-step guide.</p>
+    <button class="primary" id="koboSite">Open Kobo Writing Life</button>
+    <button class="ghost" id="koboFolder">Open the Kobo folder</button>
+  </section>
+  <section class="card gplay">
+    <h2>Make an audiobook 🎧</h2>
+    <p class="hint">Gaz Books can read your book aloud with a free voice on this computer, a copied voice (with the person's permission), or your own recordings. You get one sound file per chapter, ready for Google Play Books and Kobo.</p>
+    <button class="primary" id="abOpen">Make an audiobook</button>
+  </section>
   <button class="link" id="back4">← Change the cover or back cover</button>
   <button class="link" id="again">Make another book</button>
 </main>
 
+<main id="s5" class="screen hidden">
+  <h1>Make an audiobook</h1>
+  <p class="hint" id="abSum"></p>
+
+  <section class="card">
+    <h2>1. Choose a voice for each language</h2>
+    <p class="hint">Press ▶ to hear a few lines of your book in that voice.</p>
+    <div id="abLangs" class="ab-langs"></div>
+    <label class="ab-speed">Reading speed <output id="abSpeedOut">normal</output>
+      <input type="range" id="abSpeed" min="0.8" max="1.2" step="0.05" value="1"></label>
+  </section>
+
+  <section class="card">
+    <h2>2. Copy a voice <span class="opt">(optional, English)</span></h2>
+    <p class="hint">Gaz Books can learn a person's voice from a short recording and read the book in that voice. <b>Only with their permission:</b> the recording must start with them saying the permission sentence below. Gaz Books listens for it and keeps the recording as proof.</p>
+    <div class="grid2">
+      <label>Whose voice is it?<input id="cpName" placeholder="Their full name"></label>
+      <label>Woman or man?<select id="cpGender"><option value="f">Woman</option><option value="m">Man</option></select></label>
+    </div>
+    <div class="ab-say">
+      <b>They say first:</b> <span id="cpSentence"></span><br>
+      <b>Then they read:</b> <span id="cpPassage"></span>
+    </div>
+    <div class="ab-row">
+      <button class="primary" id="cpRec">🎙 Record now</button>
+      <button class="ghost" id="cpFile">📁 Use a voice note or recording</button>
+      <button class="ghost" id="cpAsk">✉ Copy a message to send them</button>
+      <input type="file" id="cpFileIn" accept="audio/*,.opus,.ogg,.m4a,.mp3,.wav,.aac" class="hidden">
+    </div>
+    <p class="hint" id="cpRecInfo"></p>
+    <label class="tick"><input type="checkbox" id="cpAgree"> The person in this recording agreed that Gaz Books may use their voice for this book.</label>
+    <button class="primary" id="cpAdd" disabled>Check the permission and copy the voice</button>
+    <p class="hint" id="cpStatus"></p>
+    <ul class="ab-copies" id="cpList"></ul>
+  </section>
+
+  <section class="card">
+    <h2>3. Your own recordings <span class="opt">(optional)</span></h2>
+    <p class="hint">For any chapter you can use your own recording in place of the computer voice. Gaz Books cleans it up (hiss, hum, long silences) and makes it the same loudness as the rest. Recordings are for the book's first language.</p>
+    <details class="more"><summary>Show the chapters</summary><ol class="ab-chapters" id="abChapters"></ol></details>
+  </section>
+
+  <section class="card">
+    <h2>4. Make it</h2>
+    <p class="hint" id="abTime"></p>
+    <div class="ab-row">
+      <button class="primary huge" id="abStart">Start making the audiobook</button>
+      <button class="ghost hidden" id="abStop">Stop (carry on later)</button>
+    </div>
+    <div class="working hidden" id="abWorking"><div class="bar"><div id="abBar"></div></div><p class="status" id="abStatus"></p></div>
+    <div class="success hidden" id="abDone"></div>
+    <button class="ghost hidden" id="abFolder">Open the audiobook folder</button>
+  </section>
+  <button class="link" id="back5">← Back to my books</button>
+</main>
+
 <script src="quick.js"></script>
+<script src="audiobook.js"></script>
 </body>
 </html>

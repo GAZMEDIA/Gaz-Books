@@ -5,8 +5,11 @@ const { app, ipcMain, dialog, shell, clipboard, nativeImage } = require('electro
 const fs = require('fs');
 const path = require('path');
 const { readBook, safeName } = require('../src/engine');
-const { makeEverything, drawCovers, backCover, updateBack, finish, blanks } = require('../src/quick');
+const { makeEverything, drawCovers, backCover, updateBack, finish, blanks, shortBio: shortBioOf } = require('../src/quick');
 const { writeGooglePlay, isbnOk, PARTNER_CENTER } = require('../src/googleplay');
+const { KWL } = require('../src/kobo');
+const { BACK_TEMPLATES, frontDesign, defaultDesign } = require('../src/cover');
+const COVER_STYLES = { classic: { title: 'Abril', titleCase: 'none', spacing: '0' }, modern: { title: 'Bebas', titleCase: 'uppercase', spacing: '0.03em' }, elegant: { title: 'Crimson', titleCase: 'uppercase', spacing: '0.12em' } };
 const coverDesign = require('../src/cover-design');
 const marketingKit = require('../src/marketing-kit');
 const { KDP_LANGUAGES } = require('../src/kdp-languages');
@@ -48,20 +51,26 @@ module.exports = function quickMain({ getWin, loadSettings, saveSettings, need, 
   // One file or several; each new file adds to the kit (a part comes from the first file that has it).
   async function addKit(files) {
     const ok = files.filter((f) => /\.(docx|pdf|txt|md)$/i.test(f));
+    const old = files.filter((f) => /\.(doc|rtf|odt)$/i.test(f));
+    if (!ok.length && old.length) throw new Error(`${path.basename(old[0])} is an older Word file. Open it in Word, choose File > Save As > "Word Document (*.docx)", then put the new .docx file here.`);
     if (!ok.length) throw new Error('GazBook reads marketing kits saved as Word (.docx), PDF or text files.');
     kitFiles = [...new Set([...kitFiles, ...ok])];
     return kitNow();
   }
   async function kitNow() {
     if (!kitFiles.length) return null;
-    const k = await marketingKit.readKit(kitFiles);
+    let k;
+    try { k = await marketingKit.readKit(kitFiles); } catch (e) {
+      kitFiles = kitFiles.filter((f) => f !== e.file);
+      throw new Error(`GazBook could not open ${e.file ? path.basename(e.file) : 'that file'}: ${e.message}`);
+    }
+    // a kit without the usual headings is still taken: its files come back exactly as they are
     const f = marketingKit.found(k);
-    if (!f.has.length) throw new Error('GazBook could not find a description, cover prompt, keywords or categories in that file. Check it has headings such as "Description", "Keywords" and "Categories".');
     return { ...f, title: k.title, subtitle: k.subtitle, series: k.series, bio: k.bio, tagline: k.tagline, files: k.files,
       coverPrompt: k.coverPrompt, keywords: k.keywords, categories: k.categories, description: k.description };
   }
   ipcMain.handle('quick-pick-kit', async () => {
-    const r = await dialog.showOpenDialog(getWin(), { title: 'Choose your marketing kit (you can pick several files)', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Marketing kit', extensions: ['docx', 'pdf', 'txt', 'md'] }] });
+    const r = await dialog.showOpenDialog(getWin(), { title: 'Choose your marketing kit (you can pick several files)', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Marketing kit', extensions: ['docx', 'doc', 'pdf', 'txt', 'md'] }] });
     return r.canceled || !r.filePaths.length ? null : addKit(r.filePaths);
   });
   ipcMain.handle('quick-drop-kit', (_e, files) => addKit(files));
@@ -137,7 +146,7 @@ module.exports = function quickMain({ getWin, loadSettings, saveSettings, need, 
       isbns[m[1].toLowerCase()] = v;
     }
     const kit = kitFiles.length ? await marketingKit.readKit(kitFiles) : null;
-    const res = await makeEverything(current.book, { ...o, isbns, folder, kit }, {
+    const res = await makeEverything(current.book, { ...o, isbns, folder, kit, backStyle: loadSettings().backStyle || {} }, {
       offline: (texts, src, tgt, onPart) => offlineTranslate(texts, src, tgt, { onStatus: (msg) => send({ step: msg, p: -1 }), onProgress: onPart }),
       renderCover,
     }, send);
@@ -155,6 +164,7 @@ module.exports = function quickMain({ getWin, loadSettings, saveSettings, need, 
     folder: res.folder, zip: res.zipPath, seconds: res.seconds, genre: res.genre, notes: res.notes,
     editions: res.editions.map((e) => ({ code: e.code, name: e.name, pages: e.pages, printMade: e.printMade, files: e.files.map((f) => path.basename(f)) })),
     back: backCover(res),
+    trimW: (require('../src/kdp').TRIM_SIZES[res.trim] || [6])[0],
     fromKit: !!res.fromKit, kitPrompt: res.fromKit && res.prompt !== res.designRequest ? res.prompt : '',
     blanks: blanks(res),
     finished: !!res.finished,
@@ -258,13 +268,57 @@ module.exports = function quickMain({ getWin, loadSettings, saveSettings, need, 
       offline: (texts, src, tgt, onPart) => offlineTranslate(texts, src, tgt, { onStatus: (msg) => send({ step: msg, p: -1 }), onProgress: onPart }),
       renderCover,
     }, send);
-    // remember the author's words for the next book
+    // remember the author's words (and the back cover's look) for the next book
     const s = loadSettings();
+    if (vals.style) s.backStyle = vals.style;
     const key = (last.editions[0].author || '').trim().toLowerCase();
     const remember = { ...((s.authors || {})[key] || {}), text: vals.bio, photo: vals.photoFile || ((s.authors || {})[key] || {}).photo || '' };
     saveSettings({ ...s, authors: { ...(s.authors || {}), [key]: remember }, lastAuthor: remember });
     return withWrap(summary(last));
   });
+  // the back cover's look, tried on the original's cover at once (nothing is saved until "Show the changes")
+  ipcMain.handle('quick-preview-back', async (_e, style, words = {}) => {
+    const e = last && (last.editions.find((x) => x.code === last.source) || last.editions[0]);
+    if (!e || !previewCover) return '';
+    const w = {};
+    if (words.tagline !== undefined) w.tagline = words.tagline;
+    if (words.desc !== undefined) w.blurb = words.desc;
+    if (words.bio !== undefined) w.bio = shortBioOf(words.bio);
+    if (words.photo !== undefined) w.authorPhoto = words.photo || '';
+    return previewCover({ ...e.coverSpec, ...w, back: style || {}, bioHeading: (style && style.headingText) || 'About the author' }).catch(() => '');
+  });
+  // the front cover's words and the spine
+  const sourceEd = () => last && (last.editions.find((x) => x.code === last.source) || last.editions[0]);
+  ipcMain.handle('quick-cover-fonts', () => coverDesign.fonts().families);
+  // a font the author downloaded (for example from FontSpace, with a commercial-use licence)
+  const addFonts = (files) => files.map((f) => coverDesign.addUserFont(f));
+  ipcMain.handle('quick-add-font', async () => {
+    const r = await dialog.showOpenDialog(getWin(), { title: 'Choose a font file', properties: ['openFile', 'multiSelections'], filters: [{ name: 'Fonts', extensions: ['ttf', 'otf', 'woff', 'woff2'] }] });
+    return r.canceled ? null : addFonts(r.filePaths);
+  });
+  ipcMain.handle('quick-drop-font', (_e, files) => addFonts(files));
+  ipcMain.handle('quick-front-state', () => {
+    const e = sourceEd(); if (!e) return null;
+    const st = COVER_STYLES[e.coverSpec.style] || COVER_STYLES.classic;
+    return { design: frontDesign({ ...e.coverSpec, front: {} }, st) || defaultDesign(e.coverSpec, st), front: e.coverSpec.front || {} };
+  });
+  ipcMain.handle('quick-preview-front', async (_e, front, back) => {
+    const e = sourceEd(); if (!e || !previewCover) return '';
+    return previewCover({ ...e.coverSpec, front: front || {}, ...(back ? { back } : {}) }).catch(() => '');
+  });
+  ipcMain.handle('quick-apply-front', async (_e, front) => {
+    if (!last) throw new Error('Make your books first.');
+    let n = 0;
+    for (const ed of last.editions) {
+      if (ed.coverSpec.frontReady && ed.coverSpec.image) continue; // a finished front cover keeps its own words
+      send({ step: `Drawing the ${ed.name} covers`, p: n++ / last.editions.length });
+      await drawCovers(ed, renderCover, { front: front || {} });
+    }
+    last.finished = false;
+    send({ step: 'Covers ready', p: 1 });
+    return withWrap(summary(last));
+  });
+  ipcMain.handle('quick-back-templates', () => Object.entries(BACK_TEMPLATES).map(([id, t]) => ({ id, ...t })));
   // the last stage: Google Play folder and the zip
   ipcMain.handle('quick-finish', async () => {
     if (!last) throw new Error('Make your books first.');
@@ -280,4 +334,10 @@ module.exports = function quickMain({ getWin, loadSettings, saveSettings, need, 
     if (last) return shell.openPath(path.join(last.folder, 'Google Play Books'));
     return null;
   });
+  ipcMain.handle('quick-kobo', async (_e, what) => {
+    if (what === 'site') return shell.openExternal(KWL);
+    if (last) return shell.openPath(path.join(last.folder, 'Kobo Writing Life'));
+    return null;
+  });
+  return { getLast: () => last };
 };

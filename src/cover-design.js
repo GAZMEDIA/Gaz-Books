@@ -12,9 +12,46 @@ const { coverSize } = require('./cover');
 
 const FONT_DIR = path.join(__dirname, '..', 'fonts', 'cover');
 let catalog = null;
+let userDir = null; // the author's own fonts (added with "Add my own font"), kept in GazBook's folder
+let merged = null;
 function fonts() {
   if (!catalog) catalog = JSON.parse(fs.readFileSync(path.join(FONT_DIR, 'fonts.json'), 'utf8'));
-  return catalog;
+  if (!merged) {
+    const own = userFonts();
+    merged = { families: { ...catalog.families }, faces: [...catalog.faces] };
+    for (const f of own) {
+      const fam = merged.families[f.family] || (merged.families[f.family] = { kind: 'your own font', weights: [], cyrillic: false, own: true });
+      fam.weights = [...new Set([...fam.weights, `${f.weight}${f.style === 'italic' ? 'i' : ''}`])];
+      merged.faces.push({ family: f.family, weight: f.weight, style: f.style, abs: path.join(userDir, f.file), range: '' });
+    }
+  }
+  return merged;
+}
+function setUserFontDir(dir) { userDir = dir; merged = null; }
+function userFonts() {
+  if (!userDir) return [];
+  try { return JSON.parse(fs.readFileSync(path.join(userDir, 'fonts.json'), 'utf8')); } catch { return []; }
+}
+// A font file the author downloaded (.ttf, .otf, .woff, .woff2) → one of GazBook's fonts.
+function addUserFont(file) {
+  if (!userDir) throw new Error('Fonts folder not ready.');
+  const ext = path.extname(file).toLowerCase();
+  if (!['.ttf', '.otf', '.woff', '.woff2'].includes(ext)) throw new Error('Please choose a font file ending in .ttf or .otf (unzip the download first).');
+  let font;
+  try { font = require('fontkit').openSync(file); } catch { throw new Error('That font file could not be read. Try the .ttf or .otf file inside the download.'); }
+  if (font.fonts) font = font.fonts[0]; // a collection: the first one
+  const family = String(font.familyName || path.basename(file, ext)).trim();
+  const sub = String(font.subfamilyName || '');
+  const weight = Math.round(((font['OS/2'] && font['OS/2'].usWeightClass) || (/bold/i.test(sub) ? 700 : 400)) / 100) * 100 || 400;
+  const style = /italic|oblique/i.test(sub) || font.italicAngle ? 'italic' : 'normal';
+  fs.mkdirSync(userDir, { recursive: true });
+  const name = `${family.replace(/[^\w-]+/g, '_')}-${weight}-${style}${ext}`;
+  fs.copyFileSync(file, path.join(userDir, name));
+  const list = userFonts().filter((f) => !(f.family === family && f.weight === weight && f.style === style));
+  list.push({ family, weight, style, file: name });
+  fs.writeFileSync(path.join(userDir, 'fonts.json'), JSON.stringify(list, null, 1));
+  merged = null;
+  return { family, weight, style };
 }
 
 // ---------------------------------------------------------------- the request
@@ -23,7 +60,7 @@ function designRequest(book, { genre, mood, look, images = [], themes = [], trim
   const size = coverSize({ trim, pages: 200 });
   const h = Math.round((size.px.frontW * size.trimH) / (size.trimW + size.bleed));
   const fam = fonts().families;
-  const list = Object.entries(fam).filter(([, v]) => !cyrillic || v.cyrillic)
+  const list = Object.entries(fam).filter(([, v]) => !v.extra && !v.own && (!cyrillic || v.cyrillic))
     .map(([name, v]) => `${name} (${v.kind})`).join(', ');
   const pics = images.length ? images.map((i) => i.thing).join('; ') : '';
   return `You are an award-winning book cover designer. Design a bestselling, eye-catching FRONT COVER for this book.
@@ -144,10 +181,14 @@ function describe(d) {
 }
 
 // @font-face rules for the fonts a design uses.
-function fontFaceCss(design, toUrl) {
-  if (!design) return '';
-  const used = new Set([design.title, design.subtitle, design.author].filter(Boolean).map((e) => e.font));
-  return fonts().faces.filter((f) => used.has(f.family)).map((f) => `@font-face{font-family:"${f.family}";font-style:${f.style};font-weight:${f.weight};src:url("${toUrl(path.join(FONT_DIR, f.file))}") format("woff2");unicode-range:${f.range}}`).join('\n');
+function fontFaceCss(design, toUrl, extra = []) {
+  if (!design && !extra.length) return '';
+  const used = new Set([...(design ? [design.title, design.subtitle, design.author, design.spine] : []).filter(Boolean).map((e) => e.font), ...extra]);
+  const FORMAT = { '.woff2': 'woff2', '.woff': 'woff', '.ttf': 'truetype', '.otf': 'opentype' };
+  return fonts().faces.filter((f) => used.has(f.family)).map((f) => {
+    const file = f.abs || path.join(FONT_DIR, f.file);
+    return `@font-face{font-family:"${f.family}";font-style:${f.style};font-weight:${f.weight};src:url("${toUrl(file)}") format("${FORMAT[path.extname(file).toLowerCase()] || 'truetype'}")${f.range ? `;unicode-range:${f.range}` : ''}}`;
+  }).join('\n');
 }
 
-module.exports = { designRequest, readCard, matchFont, describe, fontFaceCss, fonts };
+module.exports = { setUserFontDir, addUserFont, designRequest, readCard, matchFont, describe, fontFaceCss, fonts };

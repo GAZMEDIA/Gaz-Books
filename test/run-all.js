@@ -128,9 +128,90 @@ require('./mksample');
   assert.strictEqual(made.prompt, own.coverPrompt);
   const fr = made.editions.find((e) => e.code === 'fr');
   assert.ok(fr.words.amazonDesc.includes('When the floods come early') && fr.words.keys.length === 7);
+  // keywords exactly as written, one per box, in order; the rest listed as extra, none merged
+  assert.deepStrictEqual([...en.words.keys, ...en.words.extraKeys], own.keywords);
+  // the kit file itself comes back: unchanged in the original language, translated line by line in others
+  const kitSrc = fs.readFileSync(path.join(dir, 'kit', 'marketing-kit.txt'), 'utf8');
+  assert.strictEqual(fs.readFileSync(path.join(en.dir, 'Marketing kit - marketing-kit.txt'), 'utf8'), kitSrc);
+  const frKit = path.join(fr.dir, `Marketing kit (${fr.name}) - marketing-kit.txt`);
+  assert.ok(fs.existsSync(frKit) && fr.files.includes(frKit));
+  assert.strictEqual(fs.readFileSync(frKit, 'utf8').split('\n').length, kitSrc.replace(/\r/g, '').split('\n').length);
+  // a Word kit keeps its paragraphs and styles; only the words change (and list marks stay)
+  const JSZipT = require('jszip');
+  const dz = new JSZipT();
+  dz.file('word/document.xml', '<w:document><w:body><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>Book </w:t></w:r><w:r><w:t>Description</w:t></w:r></w:p><w:p><w:r><w:t>• river &amp; rain</w:t></w:r></w:p><w:p/></w:body></w:document>');
+  const shout = async (list) => list.map((x) => x.toUpperCase());
+  const dx = await (await JSZipT.loadAsync(await mk.translateDocx(await dz.generateAsync({ type: 'nodebuffer' }), shout))).file('word/document.xml').async('string');
+  assert.ok(dx.includes('<w:pStyle w:val="Heading1"/>') && dx.includes('<w:b/>') && dx.includes('>BOOK DESCRIPTION<') && dx.includes('>• RIVER &amp; RAIN<') && dx.includes('<w:p/>'), dx);
   const { coverHtml } = require('../src/cover');
   const ready = coverHtml({ ...en.coverSpec, size: require('../src/cover').coverSize({ trim: '6x9', pages: 120 }), image: 'data:image/jpeg;base64,AA', frontReady: true });
   assert.ok(!ready.includes('<h1>') && ready.includes('class="blurb"'));
+  // the Kobo folder: one per language with the eBook, cover, the kit and the details in Kobo's order
+  await require('../src/quick').finish(made);
+  const koboEn = path.join(kitOut, 'Kobo Writing Life', en.name);
+  const kd = fs.readFileSync(path.join(koboEn, 'Book details (copy into Kobo).txt'), 'utf8');
+  assert.ok(kd.includes(`eBook title: ${en.title}`) && kd.includes(own.description) && kd.includes(own.categories[0]) && !kd.includes(own.categories[3]), kd);
+  assert.ok(kd.includes('Series name: The Delta Tales') && kd.includes('Series number: Two'), kd);
+  assert.ok(fs.existsSync(path.join(koboEn, 'Marketing kit - marketing-kit.txt')));
+  assert.ok(fs.readdirSync(koboEn).some((f) => f.endsWith('.epub')));
+  assert.ok(fs.existsSync(path.join(kitOut, 'Kobo Writing Life', fr.name, `Marketing kit (${fr.name}) - marketing-kit.txt`)));
+  assert.ok(fs.existsSync(path.join(kitOut, 'Kobo Writing Life', 'How to put your books on Kobo.txt')));
+  // a kit laid out in tables (Word): the keyword and category columns, not every cell; "About the Book" ends the description
+  const tk = mk.parseKit(['A King: His Reign', '1. Amazon book description', 'Paste into the KDP "Description" box.', 'Are you a king?', '• Rise up.', '2. About the Book (90 words)', 'About it.',
+    'A. 2 Amazon keywords', 'KDP gives you 7 keyword boxes.', '# | Keyword phrase | Search intent | KDP box', '1 | king in the baggage | title | 1', '2 | ruin and reign | subtitle | 1',
+    'B. 2 Amazon categories', '# | Category path | Why it fits', '1 | Religion › Christian Living | fits', '2 | Self-Help › Motivational | fits'].join('\n'));
+  assert.strictEqual(tk.description, 'Are you a king?\n\n• Rise up.');
+  assert.deepStrictEqual(tk.keywords, ['king in the baggage', 'ruin and reign']);
+  assert.deepStrictEqual(tk.categories, ['Religion › Christian Living', 'Self-Help › Motivational']);
+  assert.deepStrictEqual(await mk.translateLines(['#', '1', '• rise'], async (l) => l.map((x) => x.toUpperCase())), ['#', '1', '• RISE']);
   console.log('marketing kit ok');
+
+  // the back cover's look: ready-made designs, and the author's changes on top
+  const cv = require('../src/cover');
+  assert.ok(Object.keys(cv.BACK_TEMPLATES).length >= 17);
+  assert.ok(cv.coverHtml({ size: cv.coverSize({ trim: '6x9', pages: 200 }), title: 'T', author: 'A', blurb: 'W', bio: 'B', back: { template: 'gold' } }).includes('double #d4af37'));
+  const L0 = cv.backLook({}, 6);
+  assert.strictEqual(L0.template, 'classic'); assert.strictEqual(L0.descPt, 11.5); assert.strictEqual(L0.bioPt, 11); assert.strictEqual(L0.bioItalic, false);
+  const L1 = cv.backLook({ template: 'bold', bioPt: 14, ink: '#ffcc00' }, 6);
+  assert.ok(L1.bioBold && L1.heading && L1.bioPt === 14 && L1.descPt === 12.5 && L1.ink === '#ffcc00');
+  const spec0 = { size: cv.coverSize({ trim: '6x9', pages: 200 }), title: 'T', author: 'A', blurb: 'Words.', bio: 'Ada writes.' };
+  const h1 = cv.coverHtml({ ...spec0, back: { template: 'bold' }, bioHeading: 'Über die Autorin' });
+  assert.ok(h1.includes('<h4>Über die Autorin</h4>') && /\.back \.bio\{font-size:12pt;font-style:normal;font-weight:700/.test(h1));
+  assert.ok(!cv.coverHtml({ ...spec0, back: { template: 'minimal' } }).includes('<h4>'));
+  assert.ok(cv.coverHtml({ ...spec0, back: { template: 'light' } }).includes('rgba(253,249,240,.93)'));
+  // the front editor: the author's changes on GazBook's own front, or on a Gemini design
+  const fs0 = { size: cv.coverSize({ trim: '6x9', pages: 300 }), title: 'T', author: 'A', style: 'classic', ink: '#fff' };
+  assert.strictEqual(cv.frontDesign(fs0, { title: 'Abril' }), null);
+  const fd = cv.frontDesign({ ...fs0, front: { title: { font: 'Cinzel', scale: 1.4, nudge: 0.5 }, spine: { font: 'Lora', scale: 0.8 } } }, { title: 'Abril', titleCase: 'none' });
+  assert.ok(fd.title.font === 'Cinzel' && fd.author.font === 'Abril Fatface' && fd.spine.font === 'Lora');
+  const fh = cv.coverHtml({ ...fs0, front: { title: { font: 'Cinzel', scale: 1.4, nudge: 0.5 }, spine: { font: 'Lora', scale: 0.8 } }, back: { bodyFont: 'Lora', moveDown: 1, width: 80 } });
+  assert.ok(fh.includes('font-family:"Cinzel"') && fh.includes('top:0.5in') && /cinzel-latin-\d+-normal\.woff2/.test(fh) && fh.includes('margin-top:1in') && fh.includes('* 0.8)'));
+  // the author's own font (e.g. from FontSpace) joins every font list and goes into the cover
+  const cdz = require('../src/cover-design'); const myf = path.join(require('os').tmpdir(), `gb-myfonts-${process.pid}`);
+  cdz.setUserFontDir(myf);
+  assert.deepStrictEqual(cdz.addUserFont(path.join(__dirname, '..', 'fonts', 'CrimsonText-Bold.ttf')), { family: 'Crimson Text', weight: 700, style: 'normal' });
+  assert.ok(cdz.fonts().faces.some((f) => f.abs && f.family === 'Crimson Text') && cv.coverHtml({ ...fs0, front: { title: { font: 'Crimson Text', weight: 700 } } }).includes('format("truetype")'));
+  assert.throws(() => cdz.addUserFont(__filename), /\.ttf/);
+  cdz.setUserFontDir(null); require('fs').rmSync(myf, { recursive: true, force: true });
+  console.log('back cover looks ok');
+
+  // audiobooks: text pieces, sound rules, spoken permission (no voice files needed)
+  const AB = require('../src/audiobook');
+  const chs = AB.text.readableChapters({ chapters: [{ title: 'Contents', blocks: [{ type: 'p', runs: [{ text: 'x' }] }] }, { title: 'One', blocks: [{ type: 'p', runs: [{ text: 'Hello there. See https://x.y now [1].' }] }, { type: 'break' }, { type: 'p', runs: [{ text: 'Bye.' }] }] }] });
+  assert.strictEqual(chs.length, 1); assert.strictEqual(chs[0].pieces[0].text, 'One'); assert.ok(!/http|\[1\]/.test(chs[0].pieces[1].text)); assert.strictEqual(chs[0].pieces[1].pause, 1.6);
+  const tone = new Float32Array(44100 * 2).map((_, i) => (i < 44100 ? Math.sin(i / 7) * 0.05 : 0));
+  const lv = AB.sound.level(AB.sound.join([{ samples: tone, pause: 0 }]));
+  assert.ok(Math.abs(AB.sound.db(AB.sound.rms(lv)) + 20) < 1 && AB.sound.db(AB.sound.peak(lv)) <= -3, 'audiobook loudness');
+  assert.ok(AB.sound.tighten(new Float32Array(44100 * 5).map((_, i) => (i > 44100 && i < 88200 ? Math.sin(i / 5) * 0.3 : 0))).length < 44100 * 1.6);
+  const who = { name: 'Inikori Jones Jnr', title: 'The Devil in the City of Light' };
+  assert.ok(AB.consent.check('my name is in a corey jones junior i agree that gas books may use my voice to read the devil in the city of light', who).ok);
+  assert.ok(!AB.consent.check('when the sunlight strikes raindrops in the air', who).ok);
+  assert.ok(AB.closeness('the cat sat on the mat', 'the cat sat on the mat') === 1 && AB.closeness('the cat sat on the mat', 'a dog ran far away in town today now') < 0.3);
+  assert.ok(AB.voices.voicesFor('fr').length === 1 && AB.voices.voicesFor('yo').length === 0 && AB.voices.voicesFor('en').length === 7);
+  const id3 = require('fs').readFileSync; // MP3 out: 192 kbps, 44.1 kHz, ID3 tag
+  const mp3 = path.join(require('os').tmpdir(), 'gb-ab-test.mp3');
+  AB.sound.writeMp3(mp3, lv, { title: 'One', artist: 'A', album: 'B', track: '1' });
+  const head = id3(mp3); assert.strictEqual(head.toString('latin1', 0, 3), 'ID3');
+  console.log('audiobook parts ok');
   console.log('All good.');
 })().catch((e) => { console.error(e); process.exit(1); });
