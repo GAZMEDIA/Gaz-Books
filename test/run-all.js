@@ -190,7 +190,7 @@ require('./mksample');
   const cdz = require('../src/cover-design'); const myf = path.join(require('os').tmpdir(), `gb-myfonts-${process.pid}`);
   cdz.setUserFontDir(myf);
   assert.deepStrictEqual(cdz.addUserFont(path.join(__dirname, '..', 'fonts', 'CrimsonText-Bold.ttf')), { family: 'Crimson Text', weight: 700, style: 'normal' });
-  assert.ok(cdz.fonts().families['Crimson Text'].own && cv.coverHtml({ ...fs0, front: { title: { font: 'Crimson Text', weight: 700 } } }).includes('format("truetype")'));
+  assert.ok(cdz.fonts().faces.some((f) => f.abs && f.family === 'Crimson Text') && cv.coverHtml({ ...fs0, front: { title: { font: 'Crimson Text', weight: 700 } } }).includes('format("truetype")'));
   assert.throws(() => cdz.addUserFont(__filename), /\.ttf/);
   cdz.setUserFontDir(null); require('fs').rmSync(myf, { recursive: true, force: true });
   console.log('back cover looks ok');

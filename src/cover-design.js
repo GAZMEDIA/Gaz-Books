@@ -60,7 +60,7 @@ function designRequest(book, { genre, mood, look, images = [], themes = [], trim
   const size = coverSize({ trim, pages: 200 });
   const h = Math.round((size.px.frontW * size.trimH) / (size.trimW + size.bleed));
   const fam = fonts().families;
-  const list = Object.entries(fam).filter(([, v]) => !cyrillic || v.cyrillic)
+  const list = Object.entries(fam).filter(([, v]) => !v.extra && !v.own && (!cyrillic || v.cyrillic))
     .map(([name, v]) => `${name} (${v.kind})`).join(', ');
   const pics = images.length ? images.map((i) => i.thing).join('; ') : '';
   return `You are an award-winning book cover designer. Design a bestselling, eye-catching FRONT COVER for this book.

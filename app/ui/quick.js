@@ -456,7 +456,11 @@ async function loadFront() {
 }
 function fontsLoaded(f) {
   fonts = f;
-  const opts = Object.entries(f).map(([n, v]) => `<option value="${n}" style="font-family:'${n}'">${n} (${v.kind})</option>`).join('');
+  // grouped by kind so 500 fonts are easy to look through
+  const groups = {};
+  for (const [n, v] of Object.entries(f)) { const g = v.own ? 'Your own fonts' : /script|hand|calligraph|brush|wedding|marker/i.test(v.kind) ? 'Script and handwriting' : /sans|condensed|narrow|poster|sporty|tech/i.test(v.kind) ? 'Sans (plain)' : /serif|book|capitals|Caslon|Victorian|didone|slab/i.test(v.kind) ? 'Serif (book style)' : /typewriter/i.test(v.kind) ? 'Typewriter' : 'Decorative and display'; (groups[g] = groups[g] || []).push([n, v]); }
+  const order = ['Your own fonts', 'Serif (book style)', 'Sans (plain)', 'Decorative and display', 'Script and handwriting', 'Typewriter'];
+  const opts = order.filter((g) => groups[g]).map((g) => `<optgroup label="${g}">${groups[g].sort((a, b) => a[0].localeCompare(b[0])).map(([n, v]) => `<option value="${n}">${n}${v.extra ? '' : ` (${v.kind})`}</option>`).join('')}</optgroup>`).join('');
   $('fFont').innerHTML = opts;
   const keep = $('lBodyFont').value;
   $('lBodyFont').innerHTML = `<option value="">The design's own</option>${opts}`;
