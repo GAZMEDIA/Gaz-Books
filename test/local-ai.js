@@ -15,4 +15,7 @@ const { checkMetadata } = require('../src/review');
   console.log('warnings', warnings, 'seconds', Math.round((Date.now() - t0) / 1000));
   if (listing.description.split(/\s+/).length < 120 || listing.keywords.length < 7 || listing.categories.length < 3) throw new Error('listing looks too thin');
   console.log('built-in AI ok');
+  // Exit straight away, like the app's own --selftest-local-ai: on Windows the AI's native
+  // clean-up at process end can return exit code 1 after a passing check.
+  process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
