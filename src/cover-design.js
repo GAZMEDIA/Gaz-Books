@@ -76,7 +76,10 @@ Rules:
 - Use ONLY these fonts for the words (they are the fonts my software has): ${list}.
 - Spell the title, subtitle and author name exactly as written above.
 
-Please give me THREE things, in this order:
+${THREE_THINGS}`;
+}
+
+const THREE_THINGS = `Please give me THREE things, in this order:
 
 1. The finished front cover, with the title, subtitle and author name on it.
 
@@ -90,6 +93,18 @@ SUBTITLE: font=…; weight=…; style=normal|italic; colour=#……; case=upper|
 AUTHOR: font=…; weight=…; colour=#……; position=top|bottom; case=upper|title; size=small|medium|large; spacing=tight|normal|wide
 BACK: background=#……; text=#……; accent=#……
 `;
+
+// The author's own cover prompt (from a marketing kit) stays word for word; this is
+// added BELOW it, so Gemini also gives the no-words picture and the design card
+// that GazBook needs to make the same cover in every translation.
+function cardAddOn({ cyrillic = false } = {}) {
+  const list = Object.entries(fonts().families).filter(([, v]) => !v.extra && !v.own && (!cyrillic || v.cyrillic))
+    .map(([name, v]) => `${name} (${v.kind})`).join(', ');
+  return `---
+(Added by GazBook, so the same cover can be made in every language of this book.)
+Use ONLY these fonts for the words: ${list}.
+
+${THREE_THINGS}`;
 }
 
 // ---------------------------------------------------------------- reading the card
@@ -191,4 +206,4 @@ function fontFaceCss(design, toUrl, extra = []) {
   }).join('\n');
 }
 
-module.exports = { setUserFontDir, addUserFont, designRequest, readCard, matchFont, describe, fontFaceCss, fonts };
+module.exports = { setUserFontDir, addUserFont, designRequest, cardAddOn, readCard, matchFont, describe, fontFaceCss, fonts };

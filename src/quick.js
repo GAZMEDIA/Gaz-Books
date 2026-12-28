@@ -93,6 +93,8 @@ async function makeEverything(book0, opts, deps, onProgress = () => {}) {
     themes: ideas.themes(book, 5), trim: opts.trim || '6x9', cyrillic: langs.includes('uk') });
   // the author's own cover prompt, word for word, when the kit has one
   const prompt = mkit && mkit.coverPrompt ? mkit.coverPrompt : designRequest;
+  // what "Copy my cover prompt" copies: the kit's prompt as written + GazBook's request for the design card
+  const kitPromptFull = mkit && mkit.coverPrompt ? `${mkit.coverPrompt.trim()}\n\n${coverDesign.cardAddOn({ cyrillic: langs.includes('uk') })}` : '';
   const intro = kit.descriptionDraft(book, '', genre).split('\n\n').find((p) => p.split(' ').length > 15) || '';
   const wordsPrompt = ideas.wordsPrompt(book, genre, kit.GENRES[genre], { introExcerpt: intro.split(/\s+/).slice(0, 60).join(' ') });
   const look = { ...LOOKS[genre], ...(opts.cover || {}) };
@@ -167,7 +169,7 @@ async function makeEverything(book0, opts, deps, onProgress = () => {}) {
     report(code, `${lang.name} ready`, 1);
   }
   // the zip and the Google Play folder are made by finish(), after "Check before printing"
-  return { folder, zipPath: path.join(folder, `${safeName(book.title)}.zip`), editions, genre, isbns: opts.isbns || {}, prompt, designRequest, wordsPrompt, promptFile, notes, genres: suggestGenres(book, genre),
+  return { folder, zipPath: path.join(folder, `${safeName(book.title)}.zip`), editions, genre, isbns: opts.isbns || {}, prompt, kitPromptFull, designRequest, wordsPrompt, promptFile, notes, genres: suggestGenres(book, genre),
     trim: opts.trim || '6x9', source, aboutAuthor: a, suggestion: kit.pullQuote(book), seconds: (Date.now() - t0) / 1000,
     categories, fromKit: !!mkit, kitFound: mkit ? mk.found(mkit) : null, series: (mkit && mkit.series) || '' };
 }

@@ -126,6 +126,12 @@ require('./mksample');
   assert.ok(!en.coverSpec.blurb.includes('Inside this book'));
   assert.strictEqual(fs.readFileSync(path.join(kitOut, 'Cover prompt (from your marketing kit).txt'), 'utf8').trim(), own.coverPrompt);
   assert.strictEqual(made.prompt, own.coverPrompt);
+  // "Copy my cover prompt": the kit's prompt word for word, then GazBook's request for the no-words picture and the design card
+  assert.ok(made.kitPromptFull.startsWith(own.coverPrompt.trim()) && made.kitPromptFull.includes('GAZBOOK DESIGN CARD') && made.kitPromptFull.includes('WITHOUT words'.replace('WITHOUT words', 'ALL words removed')));
+  // the card is found inside Gemini's whole answer (copied with its Copy button)
+  const answer = 'Here is your cover!\n\n**GAZBOOK DESIGN CARD**\n**TITLE:** font=Cinzel; weight=700; colour=#D4AF37; position=middle\nAUTHOR: font=Lato; colour=#ffffff; position=bottom\nBACK: background=#101820; text=#ffffff; accent=#d4af37\nEnjoy!';
+  const dz0 = require('../src/cover-design').readCard(answer);
+  assert.ok(dz0 && dz0.title.font === 'Cinzel' && dz0.title.position === 'middle' && dz0.back.bg === '#101820');
   const fr = made.editions.find((e) => e.code === 'fr');
   assert.ok(fr.words.amazonDesc.includes('When the floods come early') && fr.words.keys.length === 7);
   // keywords exactly as written, one per box, in order; the rest listed as extra, none merged

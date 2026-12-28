@@ -168,7 +168,11 @@ function done(r) {
   showBack(r.back); showWrap(r); showBlanks();
   $('copied').classList.add('hidden'); $('geminiTip').classList.add('hidden'); $('noGemini').classList.add('hidden'); $('picWarn').classList.add('hidden');
   $('bStatus').textContent = ''; $('wordsCopied').classList.add('hidden');
-  $('card').value = ''; $('understood').textContent = ''; $('applyCard').classList.add('hidden');
+  $('card').value = r.card || ''; $('understood').textContent = r.understood ? `GazBook read: ${r.understood}` : ''; $('applyCard').classList.toggle('hidden', !r.restored);
+  if (r.restored) { // this book's design from last time, already on every language's cover
+    $('picWarn').textContent = r.warn || `Your cover design from last time is already on all ${r.editions.length} language${r.editions.length > 1 ? 's' : ''}. To change it, put in a new picture or design card.`;
+    $('picWarn').className = r.warn ? 'warn' : 'success';
+  }
   loadIdeas();
   $('kitCover').classList.toggle('hidden', !r.kitPrompt);
   $('kitCopied').classList.add('hidden');
@@ -232,6 +236,7 @@ async function picture(fn) {
   $('picDrop').innerHTML = '<b>4. Put the picture WITHOUT words here</b><br><span class="hint">drag it here or click</span>';
   if (!r) return;
   $('understood').textContent = r.understood ? `GazBook read: ${r.understood}` : '';
+  if (r.card && !$('card').value.trim()) $('card').value = r.card; // found on the clipboard
   $('applyCard').classList.remove('hidden');
   result = r;
   if (r.kindleCover) $('coverNow').src = r.kindleCover;
@@ -240,7 +245,7 @@ async function picture(fn) {
   $('picWarn').className = r.warn ? 'warn' : 'success';
 }
 dropZone($('picDrop'), (f) => picture(() => q.dropPicture(f, $('card').value)), () => picture(() => q.pickPicture($('card').value)));
-dropZone($('readyDrop'), (f) => picture(() => q.dropPicture(f, '', true)), () => picture(() => q.pickPicture('', true)));
+dropZone($('readyDrop'), (f) => picture(() => q.dropPicture(f, $('card').value, true)), () => picture(() => q.pickPicture($('card').value, true)));
 $('copyKitPrompt').onclick = () => run(() => q.copy(result && result.kitPrompt)).then(() => $('kitCopied').classList.remove('hidden'));
 $('applyCard').onclick = () => picture(() => q.applyDesign($('card').value));
 

@@ -152,6 +152,11 @@ module.exports = function quickMain({ getWin, loadSettings, saveSettings, need, 
     }, send);
     for (const c of o.languages) try { fs.writeFileSync(path.join(modelsDir(), 'ready-' + c), ''); } catch { /* not important */ }
     last = res;
+    // this book's cover design from last time: every language gets it straight away
+    if (await restoreCover().catch(() => false)) {
+      const r = await drawAll();
+      return { ...r, restored: true, card: last.cardText || '' };
+    }
     return withWrap(summary(res));
   });
   // the whole paperback cover (back, spine, front) of the original, to check on screen
@@ -165,7 +170,7 @@ module.exports = function quickMain({ getWin, loadSettings, saveSettings, need, 
     editions: res.editions.map((e) => ({ code: e.code, name: e.name, pages: e.pages, printMade: e.printMade, files: e.files.map((f) => path.basename(f)) })),
     back: backCover(res),
     trimW: (require('../src/kdp').TRIM_SIZES[res.trim] || [6])[0],
-    fromKit: !!res.fromKit, kitPrompt: res.fromKit && res.prompt !== res.designRequest ? res.prompt : '',
+    fromKit: !!res.fromKit, kitPrompt: res.fromKit && res.prompt !== res.designRequest ? (res.kitPromptFull || res.prompt) : '',
     blanks: blanks(res),
     finished: !!res.finished,
     kindleCover: res.editions[0] ? `data:image/jpeg;base64,${fs.readFileSync(path.join(res.editions[0].dir, `${res.editions[0].base} - Kindle cover.jpg`)).toString('base64')}` : '',
@@ -214,52 +219,104 @@ module.exports = function quickMain({ getWin, loadSettings, saveSettings, need, 
 
   // ------------------------------------------------------------ the cover picture
 
-  // The no-words picture from Gemini (+ the design card): every language's covers
-  // are drawn with the same art, fonts, colours and places.
-  // ready: the picture is a finished front cover with the title and name already on it
-  async function drawAll(card, ready) {
-    const design = ready ? null : coverDesign.readCard(card);
+  // One Gemini design → every language. GazBook keeps, for this book:
+  //   last.coverPic  the picture WITHOUT words (each language's words go on it)
+  //   last.readyPic  the finished front cover WITH words (used as it is for the original language)
+  //   last.cardText  the design card (fonts, colours, places)
+  // and remembers them in Settings (bookCovers), so the next "Make my books" of
+  // the same book draws every language's cover with the same design by itself.
+  const coverKey = (ed) => `${String(ed.title || '').trim().toLowerCase()}|${String(ed.author || '').trim().toLowerCase()}`;
+  const coversDir = () => path.join(app.getPath('userData'), 'covers');
+  function rememberCover(changes) {
+    const src = sourceEd(); if (!src) return;
+    const key = coverKey(src);
+    const s = loadSettings();
+    const was = (s.bookCovers || {})[key] || {};
+    const keep = (file, name) => { // a copy in GazBook's own folder, so it is still there next time
+      if (!file) return '';
+      fs.mkdirSync(coversDir(), { recursive: true });
+      const to = path.join(coversDir(), `${safeName(key).slice(0, 60)}-${name}.jpg`);
+      if (path.resolve(file) !== path.resolve(to)) fs.copyFileSync(file, to);
+      return to;
+    };
+    const now = { ...was, ...changes };
+    if (changes.pic !== undefined) now.pic = keep(changes.pic, 'nowords');
+    if (changes.ready !== undefined) now.ready = keep(changes.ready, 'finished');
+    saveSettings({ ...s, bookCovers: { ...(s.bookCovers || {}), [key]: { ...now, saved: new Date().toISOString() } } });
+  }
+  // the card box can be left empty: GazBook looks for the card on the clipboard (copied from Gemini's answer)
+  function findCard(card) {
+    if (coverDesign.readCard(card)) return card;
+    const clip = clipboard.readText() || '';
+    if (coverDesign.readCard(clip)) return clip;
+    return card || '';
+  }
+  async function drawAll() {
+    const design = last.coverPic ? coverDesign.readCard(last.cardText) : null;
     const pic = last.coverPic;
     let bg; let ink = '#ffffff';
-    if (!design) { // no card: the back takes a deep colour from the picture
+    if (pic && !design) { // no card: the back takes a deep colour from the picture
       const avg = nativeImage.createFromPath(pic.path).resize({ width: 1, height: 1, quality: 'best' }).toBitmap();
       bg = `#${[avg[2], avg[1], avg[0]].map((v) => Math.round(v * 0.35).toString(16).padStart(2, '0')).join('')}`;
     }
+    const front = last.front || {};
     let n = 0;
     const others = [];
     for (const ed of last.editions) {
-      // a finished cover has the original's words on it: it is used for the original language only
-      if (ready && ed.code !== last.source) { others.push(ed.name); continue; }
       send({ step: `Drawing the ${ed.name} covers`, p: n++ / last.editions.length });
-      await drawCovers(ed, renderCover, { image: pic.path, imageMode: 'front', design: design || null, frontReady: !!ready, ...(design ? {} : { bg, ink }) });
+      if (ed.code === last.source && last.readyPic) { // the finished cover, exactly as it is
+        await drawCovers(ed, renderCover, { image: last.readyPic.path, imageMode: 'front', design: design || null, frontReady: true, front, ...(design ? {} : { bg: bg || ed.coverSpec.bg, ink }) });
+      } else if (pic) { // the same picture, fonts, colours and places, with this language's words
+        await drawCovers(ed, renderCover, { image: pic.path, imageMode: 'front', design: design || null, frontReady: false, front, ...(design ? {} : { bg, ink }) });
+      } else others.push(ed.name); // only a finished cover so far: it has the original's words on it
     }
     last.design = design;
     last.finished = false; // the zip is made again at "Finish my books"
     send({ step: 'Covers ready', p: 1 });
     const sharpW = 1838; // pixels across the front for a sharp 6x9 print
     const notes = [];
-    if (others.length) notes.push(`Your finished cover has the words in your original language, so it is used for that book only. ${others.join(', ')} keep${others.length === 1 ? 's' : ''} GazBook's cover in ${others.length === 1 ? 'its' : 'their'} own language.`);
-    if (ready) notes.push('The back cover and spine are made by GazBook to match. Check that your title and name are not too close to the edges of the front.');
-    if (pic.w < sharpW * 0.66) notes.push('This picture is a little small for a sharp paperback cover. If you can, ask Gemini for the same picture "in high resolution".');
-    if (card && card.trim() && !design) notes.push('GazBook could not read that design card, so it used its own simple style. Paste the lines that start with TITLE:, SUBTITLE:, AUTHOR: and BACK:.');
+    if (others.length) notes.push(`Your finished cover has the words in your original language, so it is used for that book only. To give ${others.join(', ')} the SAME design, also put Gemini's picture WITHOUT words in step 4 (copy Gemini's whole answer first, so GazBook finds the design card by itself).`);
+    if (last.readyPic) notes.push('The back cover and spine are made by GazBook to match. Check that your title and name are not too close to the edges of the front.');
+    const small = [pic, last.readyPic].filter(Boolean).find((x) => x.w < sharpW * 0.66);
+    if (small) notes.push('This picture is a little small for a sharp paperback cover. If you can, ask Gemini for the same picture "in high resolution".');
+    if (pic && last.cardText && last.cardText.trim() && !design) notes.push('GazBook could not read that design card, so it used its own simple style. Paste the lines that start with TITLE:, SUBTITLE:, AUTHOR: and BACK:.');
     for (const e of design ? [design.title, design.subtitle, design.author].filter(Boolean) : []) if (!e.fontKnown && e.asked) notes.push(`Gemini used "${e.asked}", which GazBook doesn't have; it used ${e.font}, the closest.`);
-    return withWrap({ ...summary(last), warn: notes.join(' '), understood: coverDesign.describe(design) });
+    return withWrap({ ...summary(last), warn: notes.join(' '), understood: coverDesign.describe(design), card: design ? last.cardText : '' });
   }
   async function usePicture(file, card, ready) {
     if (!last) throw new Error('Make your books first, then add the cover picture.');
     const ext = path.extname(file).slice(1).toLowerCase();
-    last.coverPic = await saveAsJpeg(fs.readFileSync(file), `image/${ext === 'jpg' ? 'jpeg' : ext}`);
-    return drawAll(card, ready);
+    const pic = await saveAsJpeg(fs.readFileSync(file), `image/${ext === 'jpg' ? 'jpeg' : ext}`);
+    if (ready) last.readyPic = pic; else last.coverPic = pic;
+    const c = findCard(card);
+    if (coverDesign.readCard(c) || !ready) last.cardText = coverDesign.readCard(c) ? c : last.cardText || c;
+    rememberCover(ready ? { ready: pic.path, card: last.cardText || '' } : { pic: pic.path, card: last.cardText || '' });
+    return drawAll();
   }
   ipcMain.handle('quick-apply-design', (_e, card) => {
     if (!last || !last.coverPic) throw new Error('First put in the picture WITHOUT words from Gemini (step 3).');
-    return drawAll(card);
+    last.cardText = findCard(card);
+    rememberCover({ card: last.cardText });
+    return drawAll();
   });
   ipcMain.handle('quick-pick-picture', async (_e, card, ready) => {
     const r = await dialog.showOpenDialog(getWin(), { title: ready ? 'Choose your finished front cover' : 'Choose your cover picture', properties: ['openFile'], filters: [{ name: 'Pictures', extensions: ['jpg', 'jpeg', 'png', 'webp'] }] });
     return r.canceled || !r.filePaths[0] ? null : usePicture(r.filePaths[0], card, ready);
   });
   ipcMain.handle('quick-drop-picture', (_e, file, card, ready) => usePicture(file, card, ready));
+  // the remembered design of this book, put on every language's cover by itself after "Make my books"
+  async function restoreCover() {
+    const src = sourceEd(); if (!src) return false;
+    const saved = (loadSettings().bookCovers || {})[coverKey(src)];
+    if (!saved) return false;
+    const load = async (f) => (f && fs.existsSync(f) ? saveAsJpeg(fs.readFileSync(f), 'image/jpeg') : null);
+    last.coverPic = await load(saved.pic);
+    last.readyPic = await load(saved.ready);
+    last.cardText = saved.card || '';
+    last.front = saved.front || {};
+    if (!last.coverPic && !last.readyPic) return false;
+    return true;
+  }
   // "Check your back cover": new words or photo, every language redone
   ipcMain.handle('quick-update-back', async (_e, vals) => {
     if (!last) throw new Error('Make your books first.');
@@ -309,10 +366,12 @@ module.exports = function quickMain({ getWin, loadSettings, saveSettings, need, 
   ipcMain.handle('quick-apply-front', async (_e, front) => {
     if (!last) throw new Error('Make your books first.');
     let n = 0;
+    last.front = front || {};
+    rememberCover({ front: last.front });
     for (const ed of last.editions) {
       if (ed.coverSpec.frontReady && ed.coverSpec.image) continue; // a finished front cover keeps its own words
       send({ step: `Drawing the ${ed.name} covers`, p: n++ / last.editions.length });
-      await drawCovers(ed, renderCover, { front: front || {} });
+      await drawCovers(ed, renderCover, { front: last.front });
     }
     last.finished = false;
     send({ step: 'Covers ready', p: 1 });
