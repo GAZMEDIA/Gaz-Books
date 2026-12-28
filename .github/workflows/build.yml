@@ -57,7 +57,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="gazbook-${{ github.run_number }}"
-          gh release create "$TAG" dist/GazBook-Setup-*.exe \
+          gh release create "$TAG" dist/GazBook-Setup.exe dist/gazbook.yml dist/GazBook-Setup.exe.blockmap \
             --target "${{ github.sha }}" --prerelease \
             --title "GazBook build ${{ github.run_number }} (${GITHUB_REF_NAME})" \
             --notes "Windows installer built from ${GITHUB_REF_NAME} at ${{ github.sha }}."

@@ -272,6 +272,6 @@ if (process.argv.includes('--selftest-local-ai')) {
     } catch (e) { console.error('LOCAL AI FAILED', e); app.exit(1); }
   });
 } else {
-  app.whenReady().then(createWindow);
+  app.whenReady().then(() => { createWindow(); require('./updater').startUpdates(() => win); });
 }
 app.on('window-all-closed', () => app.quit());

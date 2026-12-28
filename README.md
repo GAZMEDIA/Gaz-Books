@@ -78,7 +78,7 @@ cover PDF (front, spine, back, barcode space) and a Kindle cover JPG.
 
 ## Install
 
-Download `GazBook-Setup-x.y.z.exe` from the latest release and run it.
+Download `GazBook-Setup.exe` from the latest release and run it.
 
 ## Develop
 
