@@ -220,7 +220,7 @@ function coverHtml(spec) {
 ${font('Abril', 'AbrilFatface-Regular.ttf')}${font('Bebas', 'BebasNeue-Regular.ttf')}
 ${font('Crimson', 'CrimsonText-Regular.ttf')}@font-face{font-family:Crimson;font-style:italic;src:url("${pathToFileURL(path.join(fontDir, 'CrimsonText-Italic.ttf')).href}")}
 ${font('Noto', 'NotoSerif-Regular.ttf')}
-${require('./cover-design').fontFaceCss(D, (f) => pathToFileURL(f).href, look.bodyFont ? [look.bodyFont] : [])}
+${require('./cover-design').fontFaceCss(D, (f) => pathToFileURL(f).href, [...(look.bodyFont ? [look.bodyFont] : []), ...(spec.measured ? Object.values(measuredElements(spec)).map((e) => e.font) : [])])}
 @page{size:${s.width}in ${s.height}in;margin:0}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:${s.width}in;height:${s.height}in;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -256,7 +256,7 @@ ${img && !wrap ? `<div class="art" style="left:${s.front.x}in;width:${s.front.w}
 </div>
 <div class="panel spine" style="left:${s.spineBox.x}in;width:${s.spine}in">${spineWords ? `<div class="in"><div class="w">${spineWords}</div></div>` : ''}</div>
 <div class="panel front" style="left:${s.front.x}in;width:${s.front.w}in">
-${spec.frontReady && img ? '' : D ? `${img ? '<div class="shade" style="display:none"></div>' : ''}${designedFront(spec, D)}` : `  ${img ? '<div class="shade"></div>' : ''}
+${spec.frontReady && img ? '' : spec.measured && img ? measuredFront(spec, s) : D ? `${img ? '<div class="shade" style="display:none"></div>' : ''}${designedFront(spec, D)}` : `  ${img ? '<div class="shade"></div>' : ''}
   <div class="t"><h1>${esc(spec.title)}</h1>${spec.subtitle ? `<h2>${esc(spec.subtitle)}</h2>` : ''}</div>
   <div class="a">${esc(spec.author)}</div>`}
 </div>
@@ -288,6 +288,12 @@ ${guides}
       shrink(au, '', function () { return au.scrollWidth <= au.clientWidth + 1; }, 8);
       shrink(lay, 'h1, h2', function () { return lay.scrollHeight <= lay.clientHeight + 1; }, 10);
     }
+    // a copied cover (measured): longer words wrap like the original; if they get too tall or too wide, smaller
+    var ms = document.querySelectorAll('.front .m');
+    for (var q = 0; q < ms.length; q++) (function (m) {
+      var maxH = parseFloat(m.getAttribute('data-maxh')) * 96;
+      shrink(m, '', function () { return m.scrollWidth <= m.clientWidth + 1 && (!maxH || m.offsetHeight <= maxH + 1); }, 6);
+    })(ms[q]);
     var sp = document.querySelector('.spine .w');
     // the spine words must stay inside the safe box (0.375 in from top and bottom)
     shrink(sp, '', function () { return sp.scrollHeight <= sp.parentNode.clientHeight; }, 4);
@@ -337,6 +343,63 @@ function designedFront(spec, D) {
   return `  <div class="lay"><div class="g-top">${top}</div><div class="g-mid">${mid}</div><div class="g-bot">${bot}</div></div>`;
 }
 
+// A cover copied from a finished front cover (src/cover-measure.js): each language's
+// words in the same place, size, font, colour and spacing as the original.
+// The front editor's changes (spec.front) still apply on top.
+function measuredElements(spec) {
+  const M = spec.measured; const f = spec.front || {};
+  const out = {};
+  for (const [k, e0] of Object.entries(M.elements || {})) {
+    const c = f[k] || {};
+    out[k] = { ...e0, ...(c.font ? { font: c.font } : {}), ...(c.weight ? { weight: c.weight } : {}), ...(c.style ? { style: c.style } : {}), ...(c.colour ? { colour: c.colour } : {}),
+      ...(c.case ? { case: c.case } : {}), scale: Number(c.scale) || 1, nudge: Number(c.nudge) || 0 };
+  }
+  return out;
+}
+function measuredFront(spec, s) {
+  const M = spec.measured;
+  const fw = s.front.w; const fh = s.height;
+  // where the picture sits on the front (drawn like CSS "cover", centred)
+  const sc = Math.max(fw / M.aspect, fh); const dw = M.aspect * sc; const dh = sc;
+  const ox = (fw - dw) / 2; const oy = (fh - dh) / 2;
+  const X = (fx) => ox + fx * dw; const Y = (fy) => oy + fy * dh;
+  const els = measuredElements(spec);
+  const texts = { title: spec.title, subtitle: spec.subtitle, author: spec.author };
+  const safeL = 0.3; const safeR = s.trimW - 0.3; // inside the trim, away from the spine fold
+  const order = [...Object.entries(els).map(([k, e]) => ({ k, top: Y(e.top), bottom: Y(e.bottom) })), ...(M.rules || []).map((r) => ({ k: 'rule', top: Y(r.top), bottom: Y(r.top + r.height) }))].sort((a, b) => a.top - b.top);
+  const parts = [];
+  for (const [k, e] of Object.entries(els)) {
+    const text = texts[k];
+    if (!text) continue;
+    const S = e.size * dw * e.scale; // font size, inches
+    const L = (e.lines > 1 ? e.lineGap : 1.15) * S;
+    const off = (L - (e.fa + e.fd) * S) / 2 + e.fa * S - e.inkTop * S; // line box top to the top of the capitals
+    const multi = e.lines > 1;
+    const cx = X(e.cx);
+    const half = Math.min(cx - safeL, safeR - cx);
+    const width = multi ? Math.min(2 * half, Math.max(e.width * dw * 1.08, S * 3)) : 2 * half;
+    const left = e.align === 'left' ? Math.max(safeL, X(e.left)) : e.align === 'right' ? Math.max(safeL, X(e.right) - width) : cx - width / 2;
+    const i = order.findIndex((o) => o.k === k);
+    const below = order[i + 1]; const above = order[i - 1];
+    const fromBottom = e.top > 0.55; // low on the cover: extra lines grow upwards
+    const room = fromBottom ? (Y(e.bottom) - (above ? above.bottom + 0.12 : 0.4)) : ((below ? below.top - 0.12 : fh - 0.45) - Y(e.top));
+    const maxH = multi ? Math.max(room, (Y(e.bottom) - Y(e.top)) * 1.1) + off : 0;
+    const pos = fromBottom ? `bottom:${(fh - (Y(e.bottom) + (L - (e.fa + e.fd) * S) / 2 + e.fd * S) - e.nudge).toFixed(3)}in` : `top:${(Y(e.top) - off + e.nudge).toFixed(3)}in`;
+    const stroke = e.outline ? `-webkit-text-stroke:${(S * 0.05).toFixed(3)}in ${e.outline};paint-order:stroke fill;` : '';
+    parts.push(`<div class="m m-${k}" data-maxh="${maxH.toFixed(3)}" style="position:absolute;${pos};left:${left.toFixed(3)}in;width:${width.toFixed(3)}in;font-family:'${e.font}',serif;font-weight:${e.weight};font-style:${e.style};font-size:${S.toFixed(3)}in;line-height:${(L / S).toFixed(3)};letter-spacing:${e.spacing.toFixed(3)}em;color:${e.colour};text-align:${e.align};text-transform:${e.case === 'upper' ? 'uppercase' : 'none'};white-space:${multi ? 'normal' : 'nowrap'};overflow:visible;${stroke}text-shadow:0 ${(S * 0.03).toFixed(3)}in ${(S * 0.12).toFixed(3)}in rgba(0,0,0,.45)">${esc(text)}</div>`);
+  }
+  for (const r of M.rules || []) parts.push(`<div style="position:absolute;left:${X(r.left).toFixed(3)}in;top:${Y(r.top).toFixed(3)}in;width:${(r.width * dw).toFixed(3)}in;height:${Math.max(0.01, r.height * dh).toFixed(3)}in;background:${r.colour}"></div>`);
+  return parts.join('\n');
+}
+// The measured design as a design card (for the spine, the back cover's line and the front editor).
+function measuredDesign(M, back = {}) {
+  const el = (e, dflt) => (e ? { font: e.font, weight: e.weight, style: e.style, colour: e.colour, position: e.top < 0.34 ? 'top' : e.top > 0.6 ? 'bottom' : 'middle', align: e.align, case: e.case, size: 'large', spacing: e.spacing > 0.06 ? 'wide' : 'normal', effect: e.outline ? 'outline' : 'shadow', fontKnown: true } : dflt);
+  const title = el(M.elements.title, null);
+  if (!title) return null;
+  const accent = (M.elements.subtitle && M.elements.subtitle.colour !== title.colour ? M.elements.subtitle.colour : '') || ((M.rules || [])[0] || {}).colour || '';
+  return { title, subtitle: el(M.elements.subtitle, null), author: el(M.elements.author, { ...title, position: 'bottom' }), back: { bg: back.bg || '', ink: back.ink || '', accent: back.accent || accent } };
+}
+
 // Ready-to-copy prompts for any AI picture maker (or ideas for a photo search).
 function imagePrompts({ title, genre, mood, setting, details, size }) {
   const ratio = size ? `${size.width.toFixed(2)} x ${size.height.toFixed(2)} inches (about ${size.px.w} x ${size.px.h} pixels)` : 'a wide landscape shape';
@@ -352,4 +415,4 @@ function imagePrompts({ title, genre, mood, setting, details, size }) {
   };
 }
 
-module.exports = { frontDesign, defaultDesign, BACK_TEMPLATES, backLook, coverSize, coverHtml, imagePrompts, printEstimate, PAPER, BLEED, BARCODE, SPINE_TEXT_MIN_PAGES, SPINE_EDGE, SPINE_SAFE };
+module.exports = { frontDesign, defaultDesign, measuredDesign, BACK_TEMPLATES, backLook, coverSize, coverHtml, imagePrompts, printEstimate, PAPER, BLEED, BARCODE, SPINE_TEXT_MIN_PAGES, SPINE_EDGE, SPINE_SAFE };

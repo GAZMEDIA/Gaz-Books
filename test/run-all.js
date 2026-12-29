@@ -192,6 +192,12 @@ require('./mksample');
   assert.ok(fd.title.font === 'Cinzel' && fd.author.font === 'Abril Fatface' && fd.spine.font === 'Lora');
   const fh = cv.coverHtml({ ...fs0, front: { title: { font: 'Cinzel', scale: 1.4, nudge: 0.5 }, spine: { font: 'Lora', scale: 0.8 } }, back: { bodyFont: 'Lora', moveDown: 1, width: 80 } });
   assert.ok(fh.includes('font-family:"Cinzel"') && fh.includes('top:0.5in') && /cinzel-latin-\d+-normal\.woff2/.test(fh) && fh.includes('margin-top:1in') && fh.includes('* 0.8)'));
+  // a cover copied from a finished front cover (measured): each language's words in the same place, font and colour
+  const M = JSON.parse(fs.readFileSync(path.join(__dirname, 'measured-cover.json'), 'utf8'));
+  const mh = cv.coverHtml({ ...fs0, title: 'Het kan niet beter buiten God zijn!', subtitle: '...Hij kan doen', author: 'Noble Nnakenyi', image: 'data:image/jpeg;base64,AA', imageMode: 'front', measured: M, design: cv.measuredDesign(M, { bg: '#111111' }) });
+  assert.ok(mh.includes('class="m m-title"') && mh.includes("font-family:'Raleway'") && mh.includes("font-family:'Montserrat'") && mh.includes('font-style:italic') && mh.includes(M.rules[0].colour), 'measured front');
+  assert.ok(mh.includes('font-family:"Raleway"'), 'the copied title font loaded');
+  assert.ok(!cv.coverHtml({ ...fs0, image: 'data:image/jpeg;base64,AA', imageMode: 'front', measured: M, frontReady: true }).includes('class="m '), 'a finished cover keeps its own words');
   // the author's own font (e.g. from FontSpace) joins every font list and goes into the cover
   const cdz = require('../src/cover-design'); const myf = path.join(require('os').tmpdir(), `gb-myfonts-${process.pid}`);
   cdz.setUserFontDir(myf);

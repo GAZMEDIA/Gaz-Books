@@ -231,9 +231,11 @@ $('getGemini').onclick = () => gemini('get');
 $('webGemini').onclick = () => gemini('web');
 async function picture(fn) {
   $('picWarn').classList.add('hidden');
-  $('picDrop').innerHTML = '<b>Making every cover with your design…</b>';
+  const busy = '<b>Making every cover with your design…</b>';
+  const was = [$('picDrop').innerHTML, $('readyDrop').innerHTML];
+  $('picDrop').innerHTML = busy; $('readyDrop').innerHTML = busy;
   const r = await run(fn);
-  $('picDrop').innerHTML = '<b>4. Put the picture WITHOUT words here</b><br><span class="hint">drag it here or click</span>';
+  [$('picDrop').innerHTML, $('readyDrop').innerHTML] = was;
   if (!r) return;
   $('understood').textContent = r.understood ? `GazBook read: ${r.understood}` : '';
   if (r.card && !$('card').value.trim()) $('card').value = r.card; // found on the clipboard
@@ -241,7 +243,7 @@ async function picture(fn) {
   result = r;
   if (r.kindleCover) $('coverNow').src = r.kindleCover;
   showWrap(r);
-  $('picWarn').textContent = r.warn || `Done! The covers for all ${r.editions.length} language${r.editions.length > 1 ? 's' : ''} now use ${r.understood ? 'Gemini\'s design' : 'your picture'}.`;
+  $('picWarn').textContent = r.warn || `Done! The covers for all ${r.editions.length} language${r.editions.length > 1 ? 's' : ''} now use ${r.understood ? 'the same design' : 'your picture'}.`;
   $('picWarn').className = r.warn ? 'warn' : 'success';
 }
 dropZone($('picDrop'), (f) => picture(() => q.dropPicture(f, $('card').value)), () => picture(() => q.pickPicture($('card').value)));

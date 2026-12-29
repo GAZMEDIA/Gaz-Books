@@ -8,7 +8,7 @@ const { readBook, safeName } = require('../src/engine');
 const { makeEverything, drawCovers, backCover, updateBack, finish, blanks, shortBio: shortBioOf } = require('../src/quick');
 const { writeGooglePlay, isbnOk, PARTNER_CENTER } = require('../src/googleplay');
 const { KWL } = require('../src/kobo');
-const { BACK_TEMPLATES, frontDesign, defaultDesign } = require('../src/cover');
+const { BACK_TEMPLATES, frontDesign, defaultDesign, measuredDesign } = require('../src/cover');
 const COVER_STYLES = { classic: { title: 'Abril', titleCase: 'none', spacing: '0' }, modern: { title: 'Bebas', titleCase: 'uppercase', spacing: '0.03em' }, elegant: { title: 'Crimson', titleCase: 'uppercase', spacing: '0.12em' } };
 const coverDesign = require('../src/cover-design');
 const marketingKit = require('../src/marketing-kit');
@@ -19,7 +19,7 @@ const { fastLanguageCodes, getManifest } = require('../src/fast-translate');
 const GEMINI_APP_PAGE = 'https://gemini.google/desktop/';
 const GEMINI_WEB = 'https://gemini.google.com/app';
 
-module.exports = function quickMain({ getWin, loadSettings, saveSettings, need, renderCover, saveAsJpeg, previewCover }) {
+module.exports = function quickMain({ getWin, loadSettings, saveSettings, need, renderCover, saveAsJpeg, previewCover, measureCover }) {
   let current = null; // { book, file, summary }
   let last = null; // the last result, so the covers can be redrawn with the picture
   let kitFiles = []; // the author's own marketing kit (Word, PDF or text files)
@@ -252,22 +252,35 @@ module.exports = function quickMain({ getWin, loadSettings, saveSettings, need, 
     return card || '';
   }
   async function drawAll() {
-    const design = last.coverPic ? coverDesign.readCard(last.cardText) : null;
     const pic = last.coverPic;
+    const card = pic ? coverDesign.readCard(last.cardText) : null;
+    // both pictures from Gemini: GazBook measures the finished cover itself (places, sizes, fonts, colours)
+    let measured = null;
+    if (pic && last.readyPic && measureCover) {
+      const key = `${last.readyPic.path}|${pic.path}`;
+      if (!last.measured || last.measured.key !== key) {
+        send({ step: 'Copying the design of your finished cover', p: -1 });
+        const src = sourceEd();
+        const m = await measureCover(last.readyPic.path, pic.path, { title: src.title, subtitle: src.subtitle, author: src.author }).catch(() => null);
+        last.measured = { key, m: m && m.elements && m.elements.title ? m : null };
+      }
+      measured = last.measured.m;
+    }
     let bg; let ink = '#ffffff';
-    if (pic && !design) { // no card: the back takes a deep colour from the picture
+    if (pic && !(card && card.back.bg)) { // the back takes a deep colour from the picture
       const avg = nativeImage.createFromPath(pic.path).resize({ width: 1, height: 1, quality: 'best' }).toBitmap();
       bg = `#${[avg[2], avg[1], avg[0]].map((v) => Math.round(v * 0.35).toString(16).padStart(2, '0')).join('')}`;
     }
+    const design = measured ? measuredDesign(measured, card ? card.back : { bg, ink }) : card;
     const front = last.front || {};
     let n = 0;
     const others = [];
     for (const ed of last.editions) {
       send({ step: `Drawing the ${ed.name} covers`, p: n++ / last.editions.length });
       if (ed.code === last.source && last.readyPic) { // the finished cover, exactly as it is
-        await drawCovers(ed, renderCover, { image: last.readyPic.path, imageMode: 'front', design: design || null, frontReady: true, front, ...(design ? {} : { bg: bg || ed.coverSpec.bg, ink }) });
+        await drawCovers(ed, renderCover, { image: last.readyPic.path, imageMode: 'front', design: design || null, measured: null, frontReady: true, front, ...(design ? {} : { bg: bg || ed.coverSpec.bg, ink }) });
       } else if (pic) { // the same picture, fonts, colours and places, with this language's words
-        await drawCovers(ed, renderCover, { image: pic.path, imageMode: 'front', design: design || null, frontReady: false, front, ...(design ? {} : { bg, ink }) });
+        await drawCovers(ed, renderCover, { image: pic.path, imageMode: 'front', design: design || null, measured, frontReady: false, front, ...(design ? {} : { bg, ink }) });
       } else others.push(ed.name); // only a finished cover so far: it has the original's words on it
     }
     last.design = design;
@@ -279,9 +292,12 @@ module.exports = function quickMain({ getWin, loadSettings, saveSettings, need, 
     if (last.readyPic) notes.push('The back cover and spine are made by GazBook to match. Check that your title and name are not too close to the edges of the front.');
     const small = [pic, last.readyPic].filter(Boolean).find((x) => x.w < sharpW * 0.66);
     if (small) notes.push('This picture is a little small for a sharp paperback cover. If you can, ask Gemini for the same picture "in high resolution".');
-    if (pic && last.cardText && last.cardText.trim() && !design) notes.push('GazBook could not read that design card, so it used its own simple style. Paste the lines that start with TITLE:, SUBTITLE:, AUTHOR: and BACK:.');
-    for (const e of design ? [design.title, design.subtitle, design.author].filter(Boolean) : []) if (!e.fontKnown && e.asked) notes.push(`Gemini used "${e.asked}", which GazBook doesn't have; it used ${e.font}, the closest.`);
-    return withWrap({ ...summary(last), warn: notes.join(' '), understood: coverDesign.describe(design), card: design ? last.cardText : '' });
+    if (pic && last.readyPic && !measured) notes.push('GazBook could not find the words on your finished cover by comparing it with the picture without words. Check that both pictures are the same picture from Gemini.');
+    if (pic && !last.readyPic && !card) notes.push('Tip: also put Gemini\'s finished cover (with the words) under "Already have a finished front cover?". GazBook then copies its fonts, sizes, colours and places to every language by itself.');
+    if (pic && !measured && last.cardText && last.cardText.trim() && !card) notes.push('GazBook could not read that design card, so it used its own simple style. Paste the lines that start with TITLE:, SUBTITLE:, AUTHOR: and BACK:.');
+    for (const e of card && !measured ? [card.title, card.subtitle, card.author].filter(Boolean) : []) if (!e.fontKnown && e.asked) notes.push(`Gemini used "${e.asked}", which GazBook doesn't have; it used ${e.font}, the closest.`);
+    const understood = measured ? `copied from your finished cover. ${['title', 'subtitle', 'author'].filter((k) => measured.elements[k]).map((k) => `${k[0].toUpperCase()}${k.slice(1)}: ${measured.elements[k].font}${measured.elements[k].style === 'italic' ? ' italic' : ''}, ${measured.elements[k].colour}`).join(' · ')}` : coverDesign.describe(card);
+    return withWrap({ ...summary(last), warn: notes.join(' '), understood, card: card ? last.cardText : '' });
   }
   async function usePicture(file, card, ready) {
     if (!last) throw new Error('Make your books first, then add the cover picture.');

@@ -148,5 +148,16 @@ module.exports = function coverMain({ getWin, getBook, loadSettings, saveSetting
     return { folder, pdfPath, jpgPath, size: s, kindle: `data:image/jpeg;base64,${kindle.toString('base64')}` };
   });
 
-  return { renderCover, saveAsJpeg, previewCover };
+  // A finished front cover + the same picture without words → the design measured from them (src/cover-measure.js).
+  async function measureCover(readyFile, plainFile, texts) {
+    const { pageHtml } = require('../src/cover-measure');
+    const { pathToFileURL } = require('url');
+    return withPage(pageHtml(), async (w) => {
+      await w.webContents.executeJavaScript(`Promise.all(Object.entries(window.FONTS).flatMap(([f, faces]) => faces.map((x) => document.fonts.load(x.style + ' ' + x.weight + ' 40px "' + f + '"', 'Ab')))).then(() => true)`);
+      const input = { ready: pathToFileURL(readyFile).href, plain: pathToFileURL(plainFile).href, texts };
+      return w.webContents.executeJavaScript(`window.measureCover(${JSON.stringify(input)})`);
+    });
+  }
+
+  return { renderCover, saveAsJpeg, previewCover, measureCover };
 };

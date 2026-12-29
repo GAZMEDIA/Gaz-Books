@@ -116,11 +116,11 @@
       <img id="coverNow" alt="Your front cover now">
       <div>
         <h3>Let Gemini design your cover: 4 easy steps</h3>
-        <p class="hint">Gemini designs the cover once. GazBook then makes the same cover in every language, with the same picture, fonts, colours and places, and remembers it for this book. (You can skip this and keep the simple cover.)</p>
+        <p class="hint">Gemini designs the cover once. GazBook compares Gemini's finished cover with the same picture without words, and copies the fonts, sizes, colours and places to every language by itself. It remembers the design for this book. (You can skip this and keep the simple cover.)</p>
         <ol class="three">
           <li><button class="primary" id="copyPrompt">1. Copy the design request</button> <span class="done hidden" id="copied">Copied! Now press "2. Open Gemini".</span></li>
           <li><button class="primary" id="openGemini">2. Open Gemini</button>
-            <div class="tip hidden" id="geminiTip">In Gemini: press <b>Ctrl + V</b> to paste, then <b>Enter</b>. Gemini gives you the cover, the same picture <b>without words</b>, and a design card. Save the picture <b>without words</b> (Download). If Gemini gives only one picture, type: <i>"Now give me the same picture with no words at all."</i></div>
+            <div class="tip hidden" id="geminiTip">In Gemini: press <b>Ctrl + V</b> to paste, then <b>Enter</b>. Gemini gives you the finished cover and the same picture <b>without words</b>. Download <b>both</b>. If Gemini gives only one picture, type: <i>"Now give me the same picture with no words at all."</i></div>
             <div class="nogem hidden" id="noGemini">
               <p>The Gemini app is not on this computer.</p>
               <button class="primary" id="getGemini">Get the free Gemini app</button>
@@ -128,20 +128,20 @@
               <p class="hint">After installing, press "2. Open Gemini" again. Sign in with your Gmail.</p>
             </div>
           </li>
-          <li><b>3. Paste the design card from Gemini</b> <span class="opt">(or just press Gemini's Copy button under its answer: GazBook finds the card by itself)</span>
-            <textarea id="card" rows="5" placeholder="GAZBOOK DESIGN CARD&#10;TITLE: font=…; colour=#…; position=top …&#10;SUBTITLE: …&#10;AUTHOR: …&#10;BACK: …"></textarea>
-            <p class="hint" id="understood"></p></li>
-          <li><div class="drop small" id="picDrop" tabindex="0" role="button" aria-label="Add the picture without words"><b>4. Put the picture WITHOUT words here</b><br><span class="hint">drag it here or click</span></div>
-            <button class="ghost hidden" id="applyCard">Use the changed design card</button></li>
+          <li><div class="drop small" id="readyDrop" tabindex="0" role="button" aria-label="Add Gemini's finished cover"><b>3. Put Gemini's finished cover (WITH the words) here</b><br><span class="hint">drag it here or click. It goes on your original book exactly as it is.</span></div></li>
+          <li><div class="drop small" id="picDrop" tabindex="0" role="button" aria-label="Add the picture without words"><b>4. Put the same picture WITHOUT words here</b><br><span class="hint">drag it here or click. Every translation gets the same design on it.</span></div></li>
         </ol>
+        <details class="more">
+          <summary>Design card (optional, only if you have no finished cover)</summary>
+          <textarea id="card" rows="5" placeholder="GAZBOOK DESIGN CARD&#10;TITLE: font=…; colour=#…; position=top …&#10;SUBTITLE: …&#10;AUTHOR: …&#10;BACK: …"></textarea>
+          <button class="ghost hidden" id="applyCard">Use the changed design card</button>
+        </details>
+        <p class="hint" id="understood"></p>
         <div id="kitCover" class="hidden">
           <h3>Your own cover prompt (from your marketing kit)</h3>
-          <p class="hint">Your prompt is copied exactly as you wrote it, with GazBook's short request for the picture without words and the design card added below it, so every language gets the same cover. Then do steps 2 to 4 above.</p>
+          <p class="hint">Your prompt is copied exactly as you wrote it, with a short request added below it for the same picture without words. Then do steps 2 to 4 above.</p>
           <button class="primary" id="copyKitPrompt">Copy my cover prompt</button> <span class="done hidden" id="kitCopied">Copied!</span>
         </div>
-        <h3>Already have a finished front cover?</h3>
-        <p class="hint">A picture that already shows your title and name. GazBook puts it on the front of your original book exactly as it is and makes the spine and back cover to match. For the translations to look the same, also put Gemini's picture WITHOUT words in step 4.</p>
-        <div class="drop small" id="readyDrop" tabindex="0" role="button" aria-label="Add your finished front cover"><b>Put my finished front cover here</b><br><span class="hint">drag it here or click</span></div>
         <p class="warn hidden" id="picWarn"></p>
       </div>
     </div>
