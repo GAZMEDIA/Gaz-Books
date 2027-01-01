@@ -9,7 +9,9 @@ const fs = require('fs');
 const path = require('path');
 const JSZip = require('jszip');
 const { buildAll, safeName, authorChapter, ABOUT_AUTHOR_RE } = require('./engine');
-const { translateBook, translateStrings } = require('./translate');
+const { translateBook, translateStrings, googleFreeTranslate, runsToHtml, htmlToRuns } = require('./translate');
+const { plain } = require('./read');
+const titleCheck = require('./title-check');
 const { kdpLanguage } = require('./kdp-languages');
 const kit = require('./kit-offline');
 const { writeGooglePlay } = require('./googleplay');
@@ -18,6 +20,30 @@ const ideas = require('./book-ideas');
 const coverDesign = require('./cover-design');
 const { suggestGenres } = require('./genres');
 const mk = require('./marketing-kit');
+
+// Titles go through Google's free translator when there is internet (far better
+// with idioms than the small on-computer one), then are checked: see src/title-check.js.
+const online = () => !process.env.GAZBOOK_NO_ONLINE;
+const asHtml = (list) => list.map((t) => runsToHtml([{ text: t }]));
+const asText = (list) => list.map((h) => plain(htmlToRuns(h)));
+function titleTools(target, source, deps) {
+  return {
+    target, source,
+    online: online() ? async (texts, tgt, src) => asText(await googleFreeTranslate(asHtml(texts), tgt, src)) : null,
+    offline: deps.offline ? async (texts, src, tgt) => asText(await deps.offline(asHtml(texts), src, tgt)) : null,
+  };
+}
+
+// Translates the book's title, subtitle and chapter titles safely, puts them in
+// the translated book b, and returns what was checked (for the author).
+async function safeTitles(book, b, code, source, deps) {
+  const what = []; const list = [];
+  if (book.title) { what.push(['Title', (v) => { b.title = v; }]); list.push(book.title); }
+  if (book.subtitle) { what.push(['Subtitle', (v) => { b.subtitle = v; }]); list.push(book.subtitle); }
+  book.chapters.forEach((ch, i) => { if (ch.title && b.chapters[i]) { what.push([`Chapter title`, (v) => { b.chapters[i].title = v; }]); list.push(ch.title); } });
+  const got = await titleCheck.checkedTitles(list, titleTools(code, source, deps));
+  return got.map((g, k) => { what[k][1](g.text); return { what: what[k][0], original: list[k], text: g.text, back: g.back, problem: g.problem }; });
+}
 
 // The first two or three sentences (about 55 words): the bio on the back cover.
 function shortBio(text) {
@@ -108,6 +134,8 @@ async function makeEverything(book0, opts, deps, onProgress = () => {}) {
 
   // translations: started one after another, each queued whole on the translator
   const tr = (target) => ({ engine: 'offline', target, language: (kdpLanguage(target) || {}).name || target, source, offline: deps.offline });
+  // short words (descriptions, keywords, kit lines): Google's free translator first, the on-computer one if that fails
+  const trS = (target) => ({ ...tr(target), engine: online() ? 'gfree' : 'offline' });
   const total = langs.length;
   const share = {};
   const report = (code, step, p) => {
@@ -121,12 +149,15 @@ async function makeEverything(book0, opts, deps, onProgress = () => {}) {
     const job = chain.then(async () => {
       const name = (kdpLanguage(code) || {}).name || code;
       const b = await translateBook(book, tr(code), (p) => report(code, `Translating into ${name}`, p * 0.85));
+      report(code, `Checking the ${name} titles`, 0.86);
+      const titles = await safeTitles(book, b, code, source, deps);
+      const rude = titleCheck.rudeLines(book, b, code, source);
       const allKeys = kitKeys || words.keys;
       const list = [words.desc, words.amazonDesc, allKeys.join('\n'), words.quote, words.bio, words.shortBio, (opts.backStyle && opts.backStyle.headingText) || 'About the author'];
-      const [desc, amazonDesc, keys, quote, bio, sbio, heading] = await translateStrings(list, tr(code));
+      const [desc, amazonDesc, keys, quote, bio, sbio, heading] = await translateStrings(list, trS(code));
       const tk = keys.split('\n').map((k) => k.trim()).filter(Boolean);
       const p = kitKeys ? asGiven(tk) : { boxes: tk, extra: [] }; // the author's keywords, translated one by one, same order
-      return { book: b, words: { desc, amazonDesc, keys: p.boxes, extraKeys: p.extra, quote, bio, shortBio: sbio, heading } };
+      return { book: b, titles, rude, words: { desc, amazonDesc, keys: p.boxes, extraKeys: p.extra, quote, bio, shortBio: sbio, heading } };
     });
     chain = job.catch(() => {});
     return job;
@@ -137,7 +168,7 @@ async function makeEverything(book0, opts, deps, onProgress = () => {}) {
   const notes = [];
   for (const [i, code] of langs.entries()) {
     const lang = kdpLanguage(code) || { code, name: code, print: true, kdpPrint: true };
-    const { book: b, words: w } = await translated[i];
+    const { book: b, words: w, titles = [], rude = [] } = await translated[i];
     report(code, `Making the ${lang.name} books`, 0.9);
     const res = await buildAll(b, { trim: opts.trim || '6x9', lang: code, dropCaps: opts.dropCaps });
     const dir = path.join(folder, safeName(`${lang.name}`));
@@ -158,12 +189,19 @@ async function makeEverything(book0, opts, deps, onProgress = () => {}) {
     save(`${base} - Amazon listing.txt`, kit.listingText({ lang, title: res.book.title, subtitle: res.book.subtitle, author: res.book.author, desc: w.amazonDesc, keys: w.keys, extraKeys: w.extraKeys, categories, bio: w.bio, pages: res.pageCount, printMade: pdfMade, fromKit: !!mkit }));
     // the author's own marketing kit, as it came (translated line by line for other languages)
     if (mkit) {
-      const translate = code === source ? null : (list) => translateStrings(list, tr(code));
+      const translate = code === source ? null : (list) => translateStrings(list, trS(code));
       files.push(...await mk.writeKitFiles(mkit, dir, { language: lang.name, translate, plainOnly: !lang.print }));
     }
+    // titles that may be wrong, and rude words in the text: listed for the author
+    const check = titleCheck.checkFile({ language: lang.name, titles, lines: rude });
+    if (check) save('Check these translations.txt', check);
+    for (const x of titles.filter((t) => t.problem && t.what !== 'Chapter title')) notes.push(`${lang.name} ${x.what.toLowerCase()} "${x.text}": ${titleCheck.problemText(x.problem, lang.name)}`);
+    const badChapters = titles.filter((t) => t.problem && t.what === 'Chapter title').length;
+    if (badChapters || rude.length) notes.push(`${lang.name}: please check ${[badChapters && `${badChapters} chapter title${badChapters > 1 ? 's' : ''}`, rude.length && `${rude.length} line${rude.length > 1 ? 's' : ''} with a rude word`].filter(Boolean).join(' and ')} (see "Check these translations.txt" in the ${lang.name} folder).`);
     save('How to upload to Amazon.txt', kit.uploadGuide({ lang, trim: opts.trim || '6x9', pages: res.pageCount, printMade: pdfMade, aiCover: !!(opts.cover && opts.cover.image) }));
     const ed = { code, name: lang.name, dir, base, pages: res.pageCount, printMade: pdfMade, coverSpec, files,
-      title: res.book.title, subtitle: res.book.subtitle || '', author: res.book.author || '', words: w, book: b, lang };
+      title: res.book.title, subtitle: res.book.subtitle || '', author: res.book.author || '', words: w, book: b, lang,
+      titleCheck: titles.filter((t) => t.what !== 'Chapter title') };
     if (deps.renderCover) await drawCovers(ed, deps.renderCover);
     editions.push(ed);
     report(code, `${lang.name} ready`, 1);
@@ -224,14 +262,15 @@ async function updateBack(res, vals, deps, onProgress = () => {}) {
     onProgress({ step: `Updating ${ed.name}`, p: n++ / res.editions.length });
     const tr = { engine: 'offline', target: ed.code, language: ed.name, source: res.source, offline: deps.offline };
     const own = ed.code === res.source;
-    const [desc, quote, bio, sbio, head] = own || !list.some(Boolean) ? list : await translateStrings(list, tr);
+    const [desc, quote, bio, sbio, head] = own || !list.some(Boolean) ? list : await translateStrings(list, { ...tr, engine: online() ? 'gfree' : 'offline' });
     Object.assign(ed.words, { desc, quote, bio, shortBio: sbio });
     if (!res.fromKit) ed.words.amazonDesc = desc; // a kit's Amazon description stays exactly as the author wrote it
     // the cover words: the author's name is the same everywhere; title and subtitle are translated
     if (own) Object.assign(ed, { title, subtitle });
     else if (namesChanged) {
-      const [t, st] = await translateStrings([title, subtitle || ''], tr);
-      Object.assign(ed, { title: t || title, subtitle: st });
+      const [t, st] = await titleCheck.checkedTitles([title, subtitle || ''], titleTools(ed.code, res.source, deps));
+      Object.assign(ed, { title: t.text || title, subtitle: st.text });
+      ed.titleCheck = [{ what: 'Title', original: title, ...t }, ...(subtitle ? [{ what: 'Subtitle', original: subtitle, ...st }] : [])];
     }
     ed.author = author;
     Object.assign(ed.book, { title: ed.title, subtitle: ed.subtitle, author });
@@ -275,6 +314,57 @@ async function updateBack(res, vals, deps, onProgress = () => {}) {
   return res;
 }
 
+// The author typed their own title for some languages (the "Titles in each
+// language" box): rename that language's files, remake its books and covers.
+// list: [{ code, title, subtitle }]
+async function setTitles(res, list, deps, onProgress = () => {}) {
+  const todo = list.map((x) => ({ ...x, ed: res.editions.find((e) => e.code === x.code) }))
+    .filter((x) => x.ed && x.ed.code !== res.source && String(x.title || '').trim()
+      && (x.title.trim() !== x.ed.title || String(x.subtitle || '').trim() !== (x.ed.subtitle || '')));
+  let n = 0;
+  for (const { ed, title, subtitle } of todo) {
+    onProgress({ step: `Changing the ${ed.name} title`, p: n++ / todo.length });
+    Object.assign(ed, { title: title.trim(), subtitle: String(subtitle || '').trim() });
+    ed.titleCheck = [{ what: 'Title', original: (res.editions.find((e) => e.code === res.source) || {}).title || '', text: ed.title, back: '', problem: '', own: true }];
+    Object.assign(ed.book, { title: ed.title, subtitle: ed.subtitle });
+    const newBase = safeName(ed.title);
+    if (newBase !== ed.base) {
+      ed.files = ed.files.map((f) => {
+        const name = path.basename(f);
+        if (!name.startsWith(`${ed.base} - `)) return f;
+        const to = path.join(ed.dir, newBase + name.slice(ed.base.length));
+        if (fs.existsSync(f)) fs.renameSync(f, to);
+        return to;
+      });
+      ed.base = newBase;
+    }
+    const built = await buildAll(ed.book, { trim: res.trim, lang: ed.code });
+    for (const f of built.files) {
+      const p = path.join(ed.dir, f.name.replace(/ \(\w+\)/, ''));
+      fs.writeFileSync(p, f.buffer);
+      if (!ed.files.includes(p)) ed.files.push(p);
+    }
+    fs.writeFileSync(path.join(ed.dir, `${ed.base} - Amazon listing.txt`), kit.listingText({ lang: ed.lang, title: ed.title, subtitle: ed.subtitle, author: ed.author, desc: ed.words.amazonDesc || ed.words.desc, keys: ed.words.keys, extraKeys: ed.words.extraKeys || [], categories: res.categories || kit.GENRES[res.genre].categories, bio: ed.words.bio, pages: ed.pages, printMade: ed.printMade, fromKit: !!res.fromKit }));
+    Object.assign(ed.coverSpec, { title: ed.title, subtitle: ed.subtitle });
+    if (deps.renderCover) await drawCovers(ed, deps.renderCover);
+    // the title problem is fixed: take it off the list of things to check
+    res.notes = (res.notes || []).filter((t) => !t.startsWith(`${ed.name} title `) && !t.startsWith(`${ed.name} subtitle `));
+  }
+  onProgress({ step: 'Titles changed', p: 1 });
+  return res;
+}
+
+// Each translated title, what it means back in the original language, and any problem.
+function titleList(res) {
+  return res.editions.filter((e) => e.code !== res.source).map((e) => {
+    const t = (e.titleCheck || []).find((x) => x.what === 'Title') || {};
+    const st = (e.titleCheck || []).find((x) => x.what === 'Subtitle') || {};
+    const problem = t.problem || st.problem || '';
+    return { code: e.code, name: e.name, title: e.title, subtitle: e.subtitle || '', back: [t.back, st.back].filter(Boolean).join(': '),
+      own: !!t.own, problem, warning: titleCheck.problemText(t.problem || st.problem, e.name) };
+  });
+}
+
 // The two covers of one language: Kindle (front, JPG) and paperback (whole wrap, PDF).
 async function drawCovers(ed, renderCover, extra = {}) {
   const spec = { ...ed.coverSpec, ...extra };
@@ -308,4 +398,4 @@ async function zipAll(folder, name) {
   return zipPath;
 }
 
-module.exports = { makeEverything, drawCovers, zipAll, shortBio, LOOKS, backCover, updateBack, finish, blanks };
+module.exports = { makeEverything, drawCovers, zipAll, shortBio, LOOKS, backCover, updateBack, setTitles, titleList, finish, blanks };

@@ -180,7 +180,8 @@ async function translateTexts(texts, { engine, target, language, googleKey, clau
   if (engine === 'claude') return claudeTranslate(texts, language || target, claudeKey);
   if (engine === 'gfree') {
     try { const out = await googleFreeTranslate(texts, target, source); await wait(400); return out; } catch (e) {
-      if (offline && /fetch failed|ENOTFOUND|ECONN|network|getaddrinfo/i.test(`${e.message} ${e.cause?.code || ''}`)) return offline(texts, source || 'en', target);
+      // no internet, or Google is busy: the on-computer translator takes over
+      if (offline) return offline(texts, source || 'en', target);
       throw e;
     }
   }

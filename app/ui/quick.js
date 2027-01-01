@@ -254,7 +254,32 @@ $('applyCard').onclick = () => picture(() => q.applyDesign($('card').value));
 // ---------------------------------------------------------------- back cover
 let backPhoto = null;
 let dirty = false;
+// Titles in each language: what each one says, and anything to check
+const esc = (t) => String(t || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function showTitles(r) {
+  const list = r.titles || [];
+  $('titlesCard').classList.toggle('hidden', !list.length);
+  $('titleRows').innerHTML = list.map((t) => `<div class="trow${t.problem ? ' bad' : ''}" data-code="${esc(t.code)}">
+    <b>${t.problem ? '⚠ ' : ''}${esc(t.name)}</b>
+    <input class="tt" value="${esc(t.title)}" aria-label="${esc(t.name)} title">
+    <input class="ts" value="${esc(t.subtitle)}" placeholder="Subtitle (optional)" aria-label="${esc(t.name)} subtitle">
+    <span class="means">${t.own ? 'Typed by you.' : t.back ? `Means: “${esc(t.back)}”` : ''}</span>
+    ${t.warning ? `<span class="tw">${esc(t.warning)}</span>` : ''}
+  </div>`).join('');
+}
+$('tSave').onclick = async () => {
+  const list = [...document.querySelectorAll('#titleRows .trow')].map((row) => ({ code: row.dataset.code, title: row.querySelector('.tt').value.trim(), subtitle: row.querySelector('.ts').value.trim() }));
+  if (list.some((x) => !x.title)) { showError('A title box is empty. Type the title for every language.'); return; }
+  $('tSave').disabled = true; $('tStatus').textContent = 'Changing the titles…';
+  const r = await run(() => q.setTitles(list));
+  $('tSave').disabled = false; $('tStatus').textContent = '';
+  if (!r) return;
+  result = r;
+  showWrap(r);
+  $('tStatus').textContent = 'Done: the books and covers use these titles now.';
+};
 function showWrap(r) {
+  showTitles(r);
   $('wrapImg').classList.toggle('hidden', !r.wrap);
   if (r.wrap) { $('wrapImg').src = r.wrap; $('lookImg').src = r.wrap; $('lookImg').classList.remove('hidden'); }
 }
@@ -511,6 +536,8 @@ $('finishBtn').onclick = async () => {
   const list = emptyList().filter((x) => !/optional/.test(x));
   if (list.length && !confirm(`These are still empty:\n\n• ${list.join('\n• ')}\n\nFinish anyway? (Press Cancel to fill them in.)`)) return;
   if (dirty && !(await applyBack())) return;
+  const unsure = ((result && result.titles) || []).filter((t) => t.problem);
+  if (unsure.length && !confirm(`Please check these titles first:\n\n• ${unsure.map((t) => `${t.name}: ${t.title}`).join('\n• ')}\n\nFinish anyway? (Press Cancel to fix them in "Titles in each language".)`)) return;
   $('finishBtn').disabled = true; $('finishBtn').textContent = 'Finishing…';
   const r = await run(() => q.finish());
   $('finishBtn').disabled = false; $('finishBtn').textContent = 'Finish my books';

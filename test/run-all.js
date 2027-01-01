@@ -9,6 +9,7 @@ const dir = __dirname;
 const out = path.join(dir, 'out');
 fs.mkdirSync(out, { recursive: true });
 require('./mksample');
+process.env.GAZBOOK_NO_ONLINE = '1'; // no Google in the tests: stand-in translators only
 
 (async () => {
   const expected = ['Chapter 1: The Storm', 'Chapter 2: Market Day', 'Chapter 3', 'Chapter 4: The Bell', 'Chapter 5: What the Water Took', 'Chapter 6', 'Chapter 7: Home'];
@@ -225,5 +226,35 @@ require('./mksample');
   AB.sound.writeMp3(mp3, lv, { title: 'One', artist: 'A', album: 'B', track: '1' });
   const head = id3(mp3); assert.strictEqual(head.toString('latin1', 0, 3), 'ID3');
   console.log('audiobook parts ok');
+  // safe titles: a rude word never reaches the cover, a wrong meaning is flagged, the author can type their own
+  const tc = require('../src/title-check');
+  assert.strictEqual(tc.rudeWord('Un re nel culo!', 'it'), 'culo');
+  assert.strictEqual(tc.rudeWord('Il culto di Dio', 'it'), '');
+  assert.strictEqual(tc.rudeWord('Con amor', 'es'), '');
+  const fakeOn = async (t, tg) => t.map((x) => (tg === 'en' ? ({ 'Een kleintje moet een graf zijn': 'A little one must be a grave', 'Een kleine wordt duizend': 'A small one becomes a thousand', 'Un re nel bagaglio!': 'A king in the luggage!' }[x] || x)
+    : ({ 'A Little One Shall Become a Thousand': 'Een kleintje moet een graf zijn', 'A King in the Baggage!': 'Un re nel bagaglio!' }[x] || x)));
+  let tt = await tc.checkedTitles(['A Little One Shall Become a Thousand'], { target: 'nl', source: 'en', online: fakeOn, offline: async () => ['Een kleine wordt duizend'] });
+  assert.deepStrictEqual([tt[0].text, tt[0].problem], ['Een kleine wordt duizend', ''], 'the wrong meaning is not used');
+  tt = await tc.checkedTitles(['A King in the Baggage!'], { target: 'it', source: 'en', online: null, offline: async () => ['Un re nel culo!'] });
+  assert.deepStrictEqual([tt[0].text, tt[0].problem], ['A King in the Baggage!', 'rude'], 'a rude title is never used');
+  tt = await tc.checkedTitles(['A King in the Baggage!'], { target: 'it', source: 'en', online: fakeOn, offline: async () => ['Un re nel culo!'] });
+  assert.deepStrictEqual([tt[0].text, tt[0].problem], ['Un re nel bagaglio!', '']);
+  const rudeOut = path.join(out, 'rude-book');
+  const rb = JSON.parse(JSON.stringify(md.book)); rb.title = 'A King in the Baggage!';
+  const madeR = await makeEverything(rb, { languages: ['en', 'it'], folder: rudeOut, aboutAuthor: {} },
+    { offline: async (texts) => texts.map((x) => (x.includes('King in the Baggage') ? 'Un re nel culo!' : x.replace(/ river /gi, ' merda '))) });
+  const it = madeR.editions.find((e) => e.code === 'it');
+  assert.strictEqual(it.title, 'A King in the Baggage!', 'the rude title was not put on the Italian book');
+  assert.ok(madeR.notes.some((n) => n.includes('Italian title')), madeR.notes.join(' | '));
+  const checkTxt = fs.readFileSync(path.join(it.dir, 'Check these translations.txt'), 'utf8');
+  assert.ok(checkTxt.includes('RUDE WORDS IN THE TEXT') && checkTxt.includes('merda'));
+  const { setTitles, titleList } = require('../src/quick');
+  assert.strictEqual(titleList(madeR)[0].problem, 'rude');
+  await setTitles(madeR, [{ code: 'it', title: 'Un re tra i bagagli!', subtitle: '' }], {});
+  assert.strictEqual(it.title, 'Un re tra i bagagli!');
+  assert.ok(it.files.some((f) => path.basename(f).startsWith('Un re tra i bagagli! - ') || path.basename(f).startsWith('Un re tra i bagagli - ')), it.files.map((f) => path.basename(f)).join(', '));
+  assert.ok(!titleList(madeR)[0].problem && titleList(madeR)[0].own);
+  assert.ok(!madeR.notes.some((n) => n.includes('Italian title')));
+  console.log('safe titles ok');
   console.log('All good.');
 })().catch((e) => { console.error(e); process.exit(1); });

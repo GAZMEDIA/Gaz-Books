@@ -5,7 +5,7 @@ const { app, ipcMain, dialog, shell, clipboard, nativeImage } = require('electro
 const fs = require('fs');
 const path = require('path');
 const { readBook, safeName } = require('../src/engine');
-const { makeEverything, drawCovers, backCover, updateBack, finish, blanks, shortBio: shortBioOf } = require('../src/quick');
+const { makeEverything, drawCovers, backCover, updateBack, setTitles, titleList, finish, blanks, shortBio: shortBioOf } = require('../src/quick');
 const { writeGooglePlay, isbnOk, PARTNER_CENTER } = require('../src/googleplay');
 const { KWL } = require('../src/kobo');
 const { BACK_TEMPLATES, frontDesign, defaultDesign, measuredDesign } = require('../src/cover');
@@ -169,6 +169,7 @@ module.exports = function quickMain({ getWin, loadSettings, saveSettings, need, 
     folder: res.folder, zip: res.zipPath, seconds: res.seconds, genre: res.genre, notes: res.notes,
     editions: res.editions.map((e) => ({ code: e.code, name: e.name, pages: e.pages, printMade: e.printMade, files: e.files.map((f) => path.basename(f)) })),
     back: backCover(res),
+    titles: titleList(res),
     trimW: (require('../src/kdp').TRIM_SIZES[res.trim] || [6])[0],
     fromKit: !!res.fromKit, kitPrompt: res.fromKit && res.prompt !== res.designRequest ? (res.kitPromptFull || res.prompt) : '',
     blanks: blanks(res),
@@ -347,6 +348,13 @@ module.exports = function quickMain({ getWin, loadSettings, saveSettings, need, 
     const key = (last.editions[0].author || '').trim().toLowerCase();
     const remember = { ...((s.authors || {})[key] || {}), text: vals.bio, photo: vals.photoFile || ((s.authors || {})[key] || {}).photo || '' };
     saveSettings({ ...s, authors: { ...(s.authors || {}), [key]: remember }, lastAuthor: remember });
+    return withWrap(summary(last));
+  });
+  // the author's own title for some languages
+  ipcMain.handle('quick-set-titles', async (_e, list) => {
+    if (!last) throw new Error('Make your books first.');
+    last.finished = false;
+    await setTitles(last, list || [], { renderCover }, send);
     return withWrap(summary(last));
   });
   // the back cover's look, tried on the original's cover at once (nothing is saved until "Show the changes")
