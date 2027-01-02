@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const JSZip = require('jszip');
 const { buildAll, safeName, authorChapter, ABOUT_AUTHOR_RE } = require('./engine');
-const { translateBook, translateStrings, googleFreeTranslate, runsToHtml, htmlToRuns } = require('./translate');
+const { translateBook, translateStrings, runsToHtml, htmlToRuns } = require('./translate');
 const { plain } = require('./read');
 const titleCheck = require('./title-check');
 const { kdpLanguage } = require('./kdp-languages');
@@ -29,7 +29,7 @@ const asText = (list) => list.map((h) => plain(htmlToRuns(h)));
 function titleTools(target, source, deps) {
   return {
     target, source,
-    online: online() ? async (texts, tgt, src) => asText(await googleFreeTranslate(asHtml(texts), tgt, src)) : null,
+    online: deps.online || (online() ? titleCheck.googleTitles : null),
     offline: deps.offline ? async (texts, src, tgt) => asText(await deps.offline(asHtml(texts), src, tgt)) : null,
   };
 }
@@ -41,7 +41,12 @@ async function safeTitles(book, b, code, source, deps) {
   if (book.title) { what.push(['Title', (v) => { b.title = v; }]); list.push(book.title); }
   if (book.subtitle) { what.push(['Subtitle', (v) => { b.subtitle = v; }]); list.push(book.subtitle); }
   book.chapters.forEach((ch, i) => { if (ch.title && b.chapters[i]) { what.push([`Chapter title`, (v) => { b.chapters[i].title = v; }]); list.push(ch.title); } });
-  const got = await titleCheck.checkedTitles(list, titleTools(code, source, deps));
+  // the book's title and subtitle are checked with Google; chapter titles (there can be dozens) are only kept
+  // free of rude words, so Google isn't asked too often and stays willing to answer for the book titles
+  const main = what.filter((w) => w[0] !== 'Chapter title').length;
+  const tools = titleTools(code, source, deps);
+  const got = [...await titleCheck.checkedTitles(list.slice(0, main), tools),
+    ...await titleCheck.checkedTitles(list.slice(main), { ...tools, online: null })].map((g, k) => (k >= main && g.problem === 'unchecked' ? { ...g, problem: '' } : g));
   return got.map((g, k) => { what[k][1](g.text); return { what: what[k][0], original: list[k], text: g.text, back: g.back, problem: g.problem }; });
 }
 
@@ -134,8 +139,9 @@ async function makeEverything(book0, opts, deps, onProgress = () => {}) {
 
   // translations: started one after another, each queued whole on the translator
   const tr = (target) => ({ engine: 'offline', target, language: (kdpLanguage(target) || {}).name || target, source, offline: deps.offline });
-  // short words (descriptions, keywords, kit lines): Google's free translator first, the on-computer one if that fails
-  const trS = (target) => ({ ...tr(target), engine: online() ? 'gfree' : 'offline' });
+  // short words (descriptions, keywords, kit lines): the on-computer translator. Google's free
+  // translator is kept for the titles: it refuses when one computer sends it too much.
+  const trS = tr;
   const total = langs.length;
   const share = {};
   const report = (code, step, p) => {
@@ -262,7 +268,7 @@ async function updateBack(res, vals, deps, onProgress = () => {}) {
     onProgress({ step: `Updating ${ed.name}`, p: n++ / res.editions.length });
     const tr = { engine: 'offline', target: ed.code, language: ed.name, source: res.source, offline: deps.offline };
     const own = ed.code === res.source;
-    const [desc, quote, bio, sbio, head] = own || !list.some(Boolean) ? list : await translateStrings(list, { ...tr, engine: online() ? 'gfree' : 'offline' });
+    const [desc, quote, bio, sbio, head] = own || !list.some(Boolean) ? list : await translateStrings(list, tr);
     Object.assign(ed.words, { desc, quote, bio, shortBio: sbio });
     if (!res.fromKit) ed.words.amazonDesc = desc; // a kit's Amazon description stays exactly as the author wrote it
     // the cover words: the author's name is the same everywhere; title and subtitle are translated
@@ -354,6 +360,30 @@ async function setTitles(res, list, deps, onProgress = () => {}) {
   return res;
 }
 
+// "Check the titles again": the languages whose title couldn't be checked (or
+// looked wrong) are translated and checked again, now that Google answers.
+async function recheckTitles(res, deps, onProgress = () => {}) {
+  const src = res.editions.find((e) => e.code === res.source) || res.editions[0];
+  const todo = res.editions.filter((e) => e.code !== res.source && (e.titleCheck || []).some((x) => x.problem && !x.own));
+  const changed = [];
+  let n = 0;
+  for (const ed of todo) {
+    onProgress({ step: `Checking the ${ed.name} title`, p: n++ / todo.length });
+    const [t, st] = await titleCheck.checkedTitles([src.title, src.subtitle || ''], titleTools(ed.code, res.source, deps));
+    ed.titleCheck = [{ what: 'Title', original: src.title, ...t }, ...(src.subtitle ? [{ what: 'Subtitle', original: src.subtitle, ...st }] : [])];
+    changed.push({ code: ed.code, title: t.text || ed.title, subtitle: src.subtitle ? st.text : ed.subtitle });
+  }
+  // the new titles go on the books and covers (setTitles marks them as typed, so put the checks back after)
+  const keep = Object.fromEntries(todo.map((e) => [e.code, e.titleCheck]));
+  await setTitles(res, changed, deps, onProgress);
+  for (const ed of todo) {
+    ed.titleCheck = keep[ed.code];
+    if (!ed.titleCheck.some((x) => x.problem)) res.notes = (res.notes || []).filter((t) => !t.startsWith(`${ed.name} title `) && !t.startsWith(`${ed.name} subtitle `));
+  }
+  onProgress({ step: 'Titles checked', p: 1 });
+  return res;
+}
+
 // Each translated title, what it means back in the original language, and any problem.
 function titleList(res) {
   return res.editions.filter((e) => e.code !== res.source).map((e) => {
@@ -398,4 +428,4 @@ async function zipAll(folder, name) {
   return zipPath;
 }
 
-module.exports = { makeEverything, drawCovers, zipAll, shortBio, LOOKS, backCover, updateBack, setTitles, titleList, finish, blanks };
+module.exports = { makeEverything, drawCovers, zipAll, shortBio, LOOKS, backCover, updateBack, setTitles, recheckTitles, titleList, finish, blanks };

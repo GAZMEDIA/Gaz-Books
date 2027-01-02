@@ -255,6 +255,12 @@ process.env.GAZBOOK_NO_ONLINE = '1'; // no Google in the tests: stand-in transla
   assert.ok(it.files.some((f) => path.basename(f).startsWith('Un re tra i bagagli! - ') || path.basename(f).startsWith('Un re tra i bagagli - ')), it.files.map((f) => path.basename(f)).join(', '));
   assert.ok(!titleList(madeR)[0].problem && titleList(madeR)[0].own);
   assert.ok(!madeR.notes.some((n) => n.includes('Italian title')));
+  // "Check the titles again" once Google answers
+  const madeU = await makeEverything(rb, { languages: ['en', 'it'], folder: path.join(out, 'recheck-book'), aboutAuthor: {} },
+    { offline: async (texts) => texts.map((x) => (x.includes('King in the Baggage') ? 'Un re nella porta' : x)) });
+  assert.strictEqual(titleList(madeU)[0].problem, 'unchecked');
+  await require('../src/quick').recheckTitles(madeU, { offline: async (t) => t, online: fakeOn });
+  assert.deepStrictEqual([titleList(madeU)[0].title, titleList(madeU)[0].problem], ['Un re nel bagaglio!', '']);
   console.log('safe titles ok');
   console.log('All good.');
 })().catch((e) => { console.error(e); process.exit(1); });

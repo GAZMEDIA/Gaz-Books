@@ -5,7 +5,7 @@ const { app, ipcMain, dialog, shell, clipboard, nativeImage } = require('electro
 const fs = require('fs');
 const path = require('path');
 const { readBook, safeName } = require('../src/engine');
-const { makeEverything, drawCovers, backCover, updateBack, setTitles, titleList, finish, blanks, shortBio: shortBioOf } = require('../src/quick');
+const { makeEverything, drawCovers, backCover, updateBack, setTitles, recheckTitles, titleList, finish, blanks, shortBio: shortBioOf } = require('../src/quick');
 const { writeGooglePlay, isbnOk, PARTNER_CENTER } = require('../src/googleplay');
 const { KWL } = require('../src/kobo');
 const { BACK_TEMPLATES, frontDesign, defaultDesign, measuredDesign } = require('../src/cover');
@@ -355,6 +355,15 @@ module.exports = function quickMain({ getWin, loadSettings, saveSettings, need, 
     if (!last) throw new Error('Make your books first.');
     last.finished = false;
     await setTitles(last, list || [], { renderCover }, send);
+    return withWrap(summary(last));
+  });
+  ipcMain.handle('quick-recheck-titles', async () => {
+    if (!last) throw new Error('Make your books first.');
+    last.finished = false;
+    await recheckTitles(last, {
+      offline: (texts, src, tgt, onPart) => offlineTranslate(texts, src, tgt, { onStatus: (msg) => send({ step: msg, p: -1 }), onProgress: onPart }),
+      renderCover,
+    }, send);
     return withWrap(summary(last));
   });
   // the back cover's look, tried on the original's cover at once (nothing is saved until "Show the changes")

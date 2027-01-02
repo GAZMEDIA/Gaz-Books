@@ -259,6 +259,7 @@ const esc = (t) => String(t || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 function showTitles(r) {
   const list = r.titles || [];
   $('titlesCard').classList.toggle('hidden', !list.length);
+  $('tCheck').classList.toggle('hidden', !list.some((t) => t.problem && !t.own));
   $('titleRows').innerHTML = list.map((t) => `<div class="trow${t.problem ? ' bad' : ''}" data-code="${esc(t.code)}">
     <b>${t.problem ? '⚠ ' : ''}${esc(t.name)}</b>
     <input class="tt" value="${esc(t.title)}" aria-label="${esc(t.name)} title">
@@ -277,6 +278,16 @@ $('tSave').onclick = async () => {
   result = r;
   showWrap(r);
   $('tStatus').textContent = 'Done: the books and covers use these titles now.';
+};
+$('tCheck').onclick = async () => {
+  $('tCheck').disabled = true; $('tSave').disabled = true; $('tStatus').textContent = 'Asking Google to check the titles…';
+  const r = await run(() => q.recheckTitles());
+  $('tCheck').disabled = false; $('tSave').disabled = false; $('tStatus').textContent = '';
+  if (!r) return;
+  result = r;
+  showWrap(r);
+  const left = (r.titles || []).filter((t) => t.problem).length;
+  $('tStatus').textContent = left ? `Checked. ${left} title${left > 1 ? 's' : ''} still need${left > 1 ? '' : 's'} your eye.` : 'Checked: every title means the same as yours.';
 };
 function showWrap(r) {
   showTitles(r);

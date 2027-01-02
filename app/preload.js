@@ -52,6 +52,7 @@ contextBridge.exposeInMainWorld('gaz', {
     applyFront: (front) => ipcRenderer.invoke('quick-apply-front', front),
     updateBack: (vals) => ipcRenderer.invoke('quick-update-back', vals),
     setTitles: (list) => ipcRenderer.invoke('quick-set-titles', list),
+    recheckTitles: () => ipcRenderer.invoke('quick-recheck-titles'),
     finish: () => ipcRenderer.invoke('quick-finish'),
     pickPicture: (card, ready) => ipcRenderer.invoke('quick-pick-picture', card, ready),
     dropPicture: (file, card, ready) => ipcRenderer.invoke('quick-drop-picture', webUtils.getPathForFile(file), card, ready),

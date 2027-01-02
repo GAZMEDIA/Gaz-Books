@@ -69,6 +69,44 @@ function sameMeaning(original, back) {
   return a.filter((w) => b.has(w)).length / a.length;
 }
 
+// ---------------------------------------------------------------- Google, for titles only
+
+// Google's free translator answers on a few addresses. If one is busy (it
+// says "too many requests" when a lot was translated from one computer), the
+// next is tried at once, then all of them again after a short wait.
+const WAYS = [
+  async (q, sl, tl) => { // the one Google's own pages use
+    const r = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl=${sl}&tl=${tl}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' }, body: new URLSearchParams({ q }).toString() });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return ((await r.json())[0] || []).map((x) => x[0] || '').join('');
+  },
+  ...['gtx', 'dict-chrome-ex'].map((client) => async (q, sl, tl) => { // the ones browser add-ons use
+    const r = await fetch(`https://translate.googleapis.com/translate_a/t?client=${client}&sl=${sl}&tl=${tl}&q=${encodeURIComponent(q)}`);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const j = await r.json();
+    const v = Array.isArray(j) ? j[0] : j;
+    return Array.isArray(v) ? String(v[0] || '') : String(v || '');
+  }),
+];
+const pause = (ms) => new Promise((res) => setTimeout(res, ms));
+async function googleOne(q, tl, sl, ways = WAYS) {
+  let last;
+  for (let round = 0; round < 3; round++) {
+    for (const way of ways) {
+      try { const out = (await way(q, sl || 'auto', tl)).trim(); if (out) return out; } catch (e) { last = e; }
+    }
+    await pause(1500 * (round + 1));
+  }
+  throw new Error(`Google's translator did not answer (${last ? last.message : 'no reply'})`);
+}
+// Titles one by one (they are short, and one bad answer can't spoil the others).
+async function googleTitles(texts, tl, sl) {
+  const out = [];
+  for (const t of texts) { out.push(await googleOne(t, tl, sl)); await pause(150); }
+  return out;
+}
+
 // ---------------------------------------------------------------- translate titles
 
 // strings: titles (plain text). Returns [{ text, back, problem }] in the same order.
@@ -116,7 +154,7 @@ async function checkedTitles(strings, t) {
 function problemText(p, lang) {
   if (p === 'rude') return `The ${lang} translation had a rude word, so the original title was kept. Please type the right ${lang} title.`;
   if (p === 'meaning') return `The ${lang} translation may not mean the same. Please check it.`;
-  if (p === 'unchecked') return 'Could not double-check this title (no internet). Please check it.';
+  if (p === 'unchecked') return 'Google\'s translator did not answer, so this title could not be double-checked. Press "Check the titles again", or check it yourself.';
   return '';
 }
 
@@ -160,4 +198,4 @@ function checkFile({ language, titles = [], lines = [] }) {
   return `${out.join('\n').trim()}\n`;
 }
 
-module.exports = { rudeWord, sameMeaning, checkedTitles, problemText, rudeLines, checkFile, RUDE };
+module.exports = { googleTitles, googleOne, WAYS, rudeWord, sameMeaning, checkedTitles, problemText, rudeLines, checkFile, RUDE };
